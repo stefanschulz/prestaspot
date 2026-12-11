@@ -6,26 +6,20 @@ How to work on PrestaSpot: local test environment, coding conventions, and a wor
 
 ## Local Test Environment (Docker)
 
-PrestaSpot needs both a WordPress **and** a PrestaShop instance to test against, isolated from any other Docker-based projects on the same machine. The stack lives outside the plugin repo, alongside sibling WordPress dev stacks:
-
-```
-Z:\dev\wordpress\prestaspot-docker\docker-compose.yml
-```
-
-Four services: `wordpress` (port **8170**), `wp-db`, `prestashop` (port **8171**), `ps-db`. The plugin folder is bind-mounted straight into the WordPress container, so edits under `prestaspot/` are picked up immediately, no rebuild/restart needed:
-
-```yaml
-volumes:
-  - wp_data:/var/www/html
-  - P:/dev/prestaspot/prestaspot:/var/www/html/wp-content/plugins/prestaspot
-```
-
-Start/stop from that directory:
+PrestaSpot needs both a WordPress **and** a PrestaShop instance to test against. The whole stack is described in `.docker/` and meant to be thrown away and rebuilt whenever you like:
 
 ```bash
-docker compose up -d
-docker compose down        # add -v to also drop the volumes (fresh WP + PrestaShop install)
+bash .docker/setup.sh       # create the stack, or complete an existing one
+bash .docker/teardown.sh    # remove containers AND volumes (irreversible)
 ```
+
+`setup.sh` takes about 1.5 minutes once the images are there and creates: PrestaShop with its demo catalogue plus the test fixtures (webservice and a read-only key, products 1/2 on sale, product 3 out of stock, German with a translation of product 1 - `bin/ci-seed-prestashop.sh`), WordPress with the plugin activated and configured, the manual test pages (`.docker/fixtures/pages.json`), and the WordPress PHPUnit library with its database. To pause the stack without losing anything, use `docker compose -f .docker/docker-compose.yml stop` / `start`.
+
+Prerequisites: Docker Desktop; a Traefik container on the external `dev-proxy` network for `http://prestaspot.localhost` (the E2E tests use it; `setup.sh` creates the network and warns if Traefik is missing); `composer install` for the PHP tests; `npm install` and `npx playwright install chromium` for E2E.
+
+Four services: `wordpress` (port **8170**), `wp-db`, `prestashop` (port **8171**), `ps-db`. The plugin folder is bind-mounted into WordPress, so edits under `prestaspot/` are picked up immediately, and the repository is mounted read-only at `/repo`. WordPress' automatic updates are disabled so a background update can't put the site into maintenance mode mid-test.
+
+Not part of the setup: Polylang (the "Polylang Test" pages only show language syncing once you install it, see below).
 
 ### The `host.docker.internal` domain trick
 
@@ -46,30 +40,19 @@ docker exec prestaspot-docker-ps-db-1 mariadb -uprestashop -pprestashop prestash
 
 ### Changing the host ports
 
-Both host ports (`8170`/`8171`) were picked to avoid clashing with sibling dev stacks (the original `8092`/`8093` got taken by other projects; `dinkychat-docker` on `8080`, `voteflowmanager-docker` on `8081`) - check `docker ps -a` (or `docker inspect <container> --format '{{json .HostConfig.PortBindings}}'` for containers that aren't currently running) across *all* Docker projects on the machine before picking new ones, not just this repo; a silent port clash with an unrelated container can leave one of the two just not actually bound (`docker ps` still shows it as "Up") without Docker raising any error. If the ports ever need to change again, four places must be updated together, not just `docker-compose.yml`:
+Check `docker ps -a` across *all* Docker projects on the machine before picking new ones: a silent clash with an unrelated container can leave one side not actually bound. Then change both `ports:` mappings and `PS_DOMAIN` in `.docker/docker-compose.yml`, `CI_PS_PORT` in `.docker/setup.sh`, the shop URL in `.docker/seed-wordpress.php` and the default in `tests/bootstrap-integration.php`, and rebuild with `teardown.sh` + `setup.sh` (the domain is baked into both databases at install time).
 
-1. `docker-compose.yml` - both `ports:` mappings and the `PS_DOMAIN` env var.
-2. WordPress's own `siteurl`/`home` options (`wp_options`) - not derived automatically, baked in at install time.
-3. PrestaShop's `ps_shop_url.domain`/`domain_ssl` and `ps_configuration`'s `PS_SHOP_DOMAIN`/`PS_SHOP_DOMAIN_SSL` (see above) - all four, not just `ps_shop_url`, are consulted for redirect/canonical-URL decisions.
-4. PrestaSpot's own `prestaspot_shop_url` option, and its cached `_transient_prestaspot_*` rows (safe to just delete, they'll repopulate on the next request).
-
-Then recreate the two containers (`docker compose up -d --force-recreate wordpress prestashop`) - a plain `restart` reuses the already-established (now-stale) port binding rather than rebinding to the new one.
+If Docker reports `all predefined address pools have been fully subnetted`, there are too many stacks on the machine - tear down ones you don't need.
 
 ### Credentials (this dev stack only - not real secrets)
 
 - **WordPress admin**: `admin` / `Admin1234!secure`
 - **PrestaShop back office**: `admin@example.com` / `Admin1234!`, at `/admin<random-suffix>/` — PrestaShop's auto-installer renames the admin folder to a random slug on every install regardless of `PS_FOLDER_ADMIN`; check `docker logs prestaspot-docker-prestashop-1` for the line `You can now access your backoffice at ...` to get the current path.
+- **Webservice key**: set by `setup.sh` (a fixed sandbox-only value, also the Integration tests' default), with `GET` on `products`, `currencies`, `categories`, `configurations`, `stock_availables` and `languages`.
 
-### Enabling the Webservice API + getting a key (manual, after any fresh install)
+The demo shop comes with ~19 products across a few categories (`Men`, `Women`, `Art`, `Stationery`, `Home Accessories`, plus the structural `Root`/`Home`), which is enough to exercise `product_count` and `category_id`/`category_name`; not every category has products. Products with equal price or creation date have no stable order between rebuilds.
 
-PrestaShop's webservice is off by default and there's no env var to auto-enable it:
-
-1. Back office → **Advanced Parameters → Webservice** → set "Enable PrestaShop's webservice" to **Yes** → Save.
-2. **Add new webservice key** → click **Generate** for the key → give it a description → set "Enable webservice key" to **Yes**.
-3. In the permissions table, tick the **View (GET)** column for the `products`, `currencies`, `categories`, `configurations`, `stock_availables`, and `languages` rows → Save. `languages` isn't just for testing Polylang/WPML sync (see below) - `get_products()` also needs it to avoid a 500 on sort-by-name against a shop with more than one configured language (see ARCHITECTURE.md's "Unscoped-request fallback"). Without `categories`, the block's category picker silently falls back to the old plain numeric field - fine for spot-checking other features, but worth remembering if that fallback shows up unexpectedly during a test. Without `configurations`/`stock_availables`, stock status just never shows, same graceful-degradation story.
-4. Paste the generated key into PrestaSpot's settings page (`http://localhost:8170/wp-admin/admin.php?page=prestaspot-settings`) alongside the shop URL.
-
-The demo shop comes pre-seeded with ~19 fixture products across a few categories (`Men`, `Women`, `Art`, `Stationery`, `Home Accessories`, plus the structural `Root`/`Home` categories every PrestaShop install has), which is enough to exercise `product_count`, `category_id`/`category_name`, and pagination-adjacent behavior without adding real data. Not every category has products assigned, though (`Accessories`/`Clothes` are empty on a fresh install) - worth checking `filter[id_category_default]` product counts directly against the webservice before assuming a "no products" result is a bug rather than just an empty category.
+The SQL in the following sections is what `setup.sh` already applies; it's kept to explain the fixtures and to reset or toggle them by hand.
 
 ### Testing sort, and the multilingual unscoped-request fallback
 
@@ -160,27 +143,13 @@ See `.doc/TESTING.md` for the reasoning behind the three-tier shape of this suit
 ### One-time setup
 
 ```bash
-composer install          # Unit + Integration (PHPUnit, phpcs/wpcs)
-npm install                # E2E (Playwright)
+composer install
+npm install
 npx playwright install chromium
+bash .docker/setup.sh
 ```
 
-The Integration suite additionally needs a real WordPress core PHPUnit test library and a disposable test database, installed *inside* the `wordpress` container (the repo is mounted read-only there at `/repo` - see `docker-compose.yml`):
-
-```bash
-MSYS_NO_PATHCONV=1 docker exec prestaspot-docker-wordpress-1 bash /repo/bin/install-wp-tests.sh wordpress_test wordpress wordpress wp-db
-```
-
-The `wordpress` DB user only has privileges on the `wordpress` database by default (the `wp-db` service's `MYSQL_DATABASE` env var) - the first run will fail with `Access denied ... to database 'wordpress_test'` unless a test database is created and granted first:
-
-```bash
-docker exec prestaspot-docker-wp-db-1 mysql -uroot -proot -e "
-  CREATE DATABASE IF NOT EXISTS wordpress_test;
-  GRANT ALL PRIVILEGES ON wordpress_test.* TO 'wordpress'@'%';
-  FLUSH PRIVILEGES;"
-```
-
-`install-wp-tests.sh` downloads WP core + its PHPUnit test library into `/wp-tests-lib` inside the container's writable layer (not a volume) - safe to re-run, but it disappears if the container is ever recreated (a port change, an image update, etc.) and needs re-running then. Not worth a volume for what's meant to be a "run once, re-run if needed" setup step.
+The WordPress PHPUnit library lives in the container's writable layer (not a volume), so it disappears whenever the container is recreated; running `setup.sh` again restores it.
 
 ### Running each tier
 

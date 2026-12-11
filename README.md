@@ -12,6 +12,17 @@ For installation and usage (shortcode, block, settings), see the plugin's own gu
 
 Developer-facing documentation — architecture, coding conventions, local Docker test environment, changelog — lives in [`.doc/`](.doc/README.md). Start there if you're contributing code (human or LLM).
 
+## Test Environment
+
+The Docker test stack (WordPress + PrestaShop) is disposable. To set it up (again), with Docker running:
+
+```bash
+composer install
+bash .docker/setup.sh
+```
+
+Remove it with `bash .docker/teardown.sh` (deletes its volumes). Details, prerequisites and how to run the tests: [`.doc/DEVELOPER_GUIDE.md`](.doc/DEVELOPER_GUIDE.md).
+
 ## Development
 
 This plugin was developed with AI assistance (Claude Code).

@@ -46,6 +46,8 @@ test.describe('Gutenberg block', () => {
         // Select the block so its Inspector sidebar renders.
         await page.evaluate(() => {
             const wp = (window as any).wp;
+            // A fresh admin user gets a "Welcome to the editor" modal over the sidebar.
+            wp.data.dispatch('core/preferences').set('core/edit-post', 'welcomeGuide', false);
             const [block] = wp.data.select('core/block-editor').getBlocks();
             wp.data.dispatch('core/block-editor').selectBlock(block.clientId);
         });

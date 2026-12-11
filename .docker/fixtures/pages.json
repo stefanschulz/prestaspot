@@ -1,0 +1,94 @@
+[
+    {
+        "title": "PrestaSpot Block Test",
+        "content": "<!-- wp:prestaspot/product-list {\"productCount\":6,\"columns\":3,\"linkStyle\":\"button\",\"buttonColor\":\"#FFEE58\"} /-->"
+    },
+    {
+        "title": "PrestaSpot Shortcode Test",
+        "content": "[prestaspot product_count=\"3\" columns=\"3\"]"
+    },
+    {
+        "title": "PrestaSpot Category Filter Test",
+        "content": "[prestaspot category_id=\"8\" product_count=\"20\"]"
+    },
+    {
+        "title": "PrestaSpot Element Toggle Test",
+        "content": "[prestaspot product_count=\"2\" show_description=\"yes\" show_name=\"no\" show_image=\"no\"]"
+    },
+    {
+        "title": "Layout Test - Image Name Description",
+        "content": "[prestaspot product_count=\"2\" layout=\"image_name_description\"]"
+    },
+    {
+        "title": "Layout Test - Name Image Description",
+        "content": "[prestaspot product_count=\"2\" layout=\"name_image_description\"]"
+    },
+    {
+        "title": "Layout Test - Name Description Image",
+        "content": "[prestaspot product_count=\"2\" layout=\"name_description_image\"]"
+    },
+    {
+        "title": "Layout Combo Test",
+        "content": "[prestaspot product_count=\"1\" layout=\"name_image_description\" show_image=\"no\"]"
+    },
+    {
+        "title": "List Test - No Image",
+        "content": "[prestaspot product_count=\"1\" view_mode=\"list\" layout=\"name_image_description\" show_image=\"no\"]"
+    },
+    {
+        "title": "List Test - No Description",
+        "content": "[prestaspot product_count=\"2\" view_mode=\"list\" show_description=\"no\"]"
+    },
+    {
+        "title": "List Test - Grid Override",
+        "content": "[prestaspot product_count=\"2\" view_mode=\"grid\"]"
+    },
+    {
+        "title": "List Test - Name Only",
+        "content": "[prestaspot product_count=\"1\" view_mode=\"list\" show_image=\"no\" show_description=\"no\"]"
+    },
+    {
+        "title": "Link Test - Light Button",
+        "content": "[prestaspot product_count=\"1\" link_style=\"button\" button_color=\"#ffeb3b\" link_text=\"Buy Now\"]"
+    },
+    {
+        "title": "Link Test - Plain Link Override",
+        "content": "[prestaspot product_count=\"1\" link_style=\"link\" link_text=\"Details ansehen\"]"
+    },
+    {
+        "title": "Link Test - List Button",
+        "content": "[prestaspot product_count=\"2\" view_mode=\"list\" link_style=\"button\" link_text=\"Zum Shop\"]"
+    },
+    {
+        "title": "Link Test - Default Fallback",
+        "content": "[prestaspot product_count=\"1\"]"
+    },
+    {
+        "title": "Polylang Test DE",
+        "content": "<!-- wp:shortcode -->\n[prestaspot product_count=\"1\" show_description=\"yes\"]\n<!-- /wp:shortcode -->"
+    },
+    {
+        "title": "Polylang Test EN",
+        "content": "<!-- wp:shortcode -->\n[prestaspot product_count=\"1\" show_description=\"yes\"]\n<!-- /wp:shortcode -->"
+    },
+    {
+        "title": "Price Test",
+        "content": "<!-- wp:paragraph -->\n<p>[prestaspot product_count=\"6\" show_price=\"yes\"]</p>\n<!-- /wp:paragraph -->"
+    },
+    {
+        "title": "Price Edge Cases",
+        "content": "<!-- wp:paragraph -->\n<p>[prestaspot product_count=\"3\" show_price=\"no\" view_mode=\"list\"]</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>[prestaspot product_count=\"3\" on_sale=\"yes\"]</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>[prestaspot product_count=\"3\" view_mode=\"list\" show_image=\"no\"]</p>\n<!-- /wp:paragraph -->"
+    },
+    {
+        "title": "Sale Test",
+        "content": "<!-- wp:paragraph -->\n<p>[prestaspot product_count=\"6\" on_sale=\"yes\"]</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>[prestaspot product_count=\"3\" price_position=\"after_description\"]</p>\n<!-- /wp:paragraph -->"
+    },
+    {
+        "title": "Sort Test",
+        "content": "<!-- wp:paragraph -->\n<p>[prestaspot product_count=\"5\" sort=\"name_asc\"]</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>[prestaspot product_count=\"5\" sort=\"price_desc\"]</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>[prestaspot product_count=\"5\" sort=\"date_desc\"]</p>\n<!-- /wp:paragraph -->"
+    },
+    {
+        "title": "Category Name Test",
+        "content": "<!-- wp:prestaspot/product-list {\"categoryId\":3} /-->\n\n<!-- wp:paragraph -->\n<p>[prestaspot category_name=\"Men\"]</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>[prestaspot category_name=\"Art\"]</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:paragraph -->\n<p>[prestaspot category_name=\"NoSuchCategory\"]</p>\n<!-- /wp:paragraph -->"
+    }
+]

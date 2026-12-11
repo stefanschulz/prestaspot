@@ -1,0 +1,105 @@
+# Local dev/test stack: WordPress with this repo's plugin plus a real
+# PrestaShop. Create it with .docker/setup.sh, remove it with
+# .docker/teardown.sh (see .doc/DEVELOPER_GUIDE.md).
+name: prestaspot-docker
+
+services:
+  wp-db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: wordpress
+      MYSQL_USER: wordpress
+      MYSQL_PASSWORD: wordpress
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - wp_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  wordpress:
+    image: wordpress:php8.4-apache
+    restart: unless-stopped
+    depends_on:
+      wp-db:
+        condition: service_healthy
+    ports:
+      - "8170:80"
+    networks:
+      - default
+      - dev-proxy
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: dev-proxy
+      traefik.http.routers.prestaspot.entrypoints: web
+      traefik.http.routers.prestaspot.rule: Host(`prestaspot.localhost`)
+      traefik.http.services.prestaspot.loadbalancer.server.port: "80"
+    environment:
+      WORDPRESS_DB_HOST: wp-db
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DEBUG: 1
+      # A background self-update puts the site into maintenance mode mid-test.
+      WORDPRESS_CONFIG_EXTRA: "define('AUTOMATIC_UPDATER_DISABLED', true);"
+    volumes:
+      - wp_data:/var/www/html
+      - ../prestaspot:/var/www/html/wp-content/plugins/prestaspot
+      - ..:/repo:ro
+
+  ps-db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: prestashop
+      MYSQL_USER: prestashop
+      MYSQL_PASSWORD: prestashop
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - ps_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  prestashop:
+    image: prestashop/prestashop:9.1-apache
+    restart: unless-stopped
+    depends_on:
+      ps-db:
+        condition: service_healthy
+    ports:
+      - "8171:80"
+    environment:
+      DB_SERVER: ps-db
+      DB_NAME: prestashop
+      DB_USER: prestashop
+      DB_PASSWD: prestashop
+      # host.docker.internal resolves both from inside containers and from the
+      # host (Docker Desktop adds it to the Windows hosts file), so it's the
+      # only domain that works identically for server-side API calls (from
+      # the wordpress container) and for the browser (images, product links).
+      PS_DOMAIN: host.docker.internal:8171
+      PS_FOLDER_INSTALL: install
+      PS_FOLDER_ADMIN: admin
+      PS_LANGUAGE: en
+      PS_COUNTRY: DE
+      ADMIN_MAIL: admin@example.com
+      ADMIN_PASSWD: Admin1234!
+      PS_INSTALL_AUTO: 1
+    volumes:
+      - ps_data:/var/www/html
+
+volumes:
+  wp_db_data:
+  wp_data:
+  ps_db_data:
+  ps_data:
+
+networks:
+  dev-proxy:
+    external: true

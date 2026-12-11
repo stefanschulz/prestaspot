@@ -12,7 +12,7 @@ cd "$(dirname "$0")"
 # Windows path) before Docker sees them. Harmless everywhere else.
 export MSYS_NO_PATHCONV=1
 
-docker exec prestaspot-docker-wordpress-1 \
+MSYS_NO_PATHCONV=1 docker exec prestaspot-docker-wordpress-1 \
     php /repo/vendor/bin/phpunit \
     --configuration /repo/phpunit-integration.xml.dist \
     --cache-directory /tmp/phpunit \

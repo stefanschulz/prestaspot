@@ -81,4 +81,4 @@ if [[ "$status" != "200" ]]; then
     echo "Webservice check failed: HTTP $status" >&2
     exit 1
 fi
-echo "Seeded. Webservice answers 200 for the CI key."
+echo "Seeded. Webservice answers 200 for the seeded key."
