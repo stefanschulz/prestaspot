@@ -194,7 +194,7 @@ Using `show_image` as the reference (a boolean); swap the sentinel logic describ
 
 ## Releasing
 
-A release is a pushed tag `vX.Y.Z`; `.github/workflows/release.yml` does the rest (all version numbers must match the tag, the full CI must pass, release notes come from `.doc/CHANGES.md`, the GitHub release gets the CI-built ZIP plus its `.sha256`). Nothing is published if any step fails.
+A release is a pushed tag `vX.Y.Z`; `.github/workflows/release.yml` does the rest (all version numbers must match the tag, the full CI must pass, release notes come from `.doc/CHANGES.md`, the GitHub release gets the CI-built ZIP plus its `.sha256`, and `extendant.json`, which lets Extendant list the repository as a WordPress plugin). Nothing is published if any step fails.
 
 1. Bump the version in all five places - `prestaspot/prestaspot.php` (header), `prestaspot/blocks/product-list/block.json`, `prestaspot/blocks/product-list/index.asset.php`, the `**Version**` line in `.doc/ARCHITECTURE.md`, and add a `## X.Y.Z (date) - title` entry at the top of `.doc/CHANGES.md`. `php bin/check-version.php` tells you if they disagree.
 2. Commit, push to `main`, and wait for CI to go green.
