@@ -17,3 +17,4 @@ if (!defined('ABSPATH')) {
 require_once __DIR__ . '/../prestaspot/includes/class-presta-spot-settings.php';
 require_once __DIR__ . '/../prestaspot/includes/class-presta-spot-api.php';
 require_once __DIR__ . '/../prestaspot/includes/class-presta-spot-renderer.php';
+require_once __DIR__ . '/../prestaspot/includes/class-presta-spot-updater.php';

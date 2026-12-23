@@ -2,8 +2,9 @@
 /**
  * Plugin Name: PrestaSpot
  * Description: Displays content from a connected PrestaShop store (starting with products) as cards, via a Gutenberg block or a shortcode.
- * Version: 0.16.4
+ * Version: 0.17.0
  * Author: Stefan Schulz
+ * Update URI: https://www.the-loom.de/extensions/prestaspot/
  * Text Domain: prestaspot
  * Domain Path: /languages
  * Requires at least: 6.4
@@ -99,6 +100,7 @@ class Presta_Spot_Plugin
         Presta_Spot_Shortcode::setup($renderer);
         Presta_Spot_Block::setup($renderer, $this->api);
         Presta_Spot_Frontend::setup();
+        Presta_Spot_Updater::setup();
     }
 }
 

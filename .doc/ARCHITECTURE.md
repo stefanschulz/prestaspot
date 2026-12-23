@@ -2,7 +2,7 @@
 
 Technical reference for the PrestaSpot plugin's structure and class contracts, for developers and LLMs working on the codebase.
 
-**Version**: 0.16.4
+**Version**: 0.17.0
 
 ---
 
@@ -19,6 +19,7 @@ prestaspot/
 │   ├── class-presta-spot-block.php          # Registers the dynamic prestaspot/product-list block, maps block attributes to renderer args
 │   ├── class-presta-spot-admin.php          # Settings page (wp-admin), Settings API registration, admin asset enqueue
 │   ├── class-presta-spot-frontend.php       # Enqueues assets/css/prestaspot.css on the frontend
+│   ├── class-presta-spot-updater.php        # Updates and "View details" from the-loom.de
 │   └── class-presta-spot-upgrade.php        # One-time cleanup (cached product lists) when the plugin version changes
 ├── templates/
 │   ├── product-cards.php                    # Card grid AND list-row markup (view_mode), shared by shortcode and block
@@ -443,6 +444,12 @@ Fixed by mounting `wp.components.ColorPalette` (the same component `PanelColorSe
 The underlying `<input type="text">` (no longer `type="color"` - a bare hex string now, validated server-side by the existing `sanitize_hex_color()` callbacks) stays exactly where it was in the DOM and keeps its `name`, so `options.php` submission and `settings-page.js`'s reset-button logic (`getFields()`/`currentValue()`/`applyDefault()`) don't need to know a picker exists - `settings-color-picker.js` only adds a `.prestaspot-color-input--enhanced` class (CSS `display: none`) once it has successfully mounted its own picker next to it, so a JS failure leaves the native color input visible and fully functional instead of blank. The mounted `ColorPalette` and the input stay in sync in both directions purely through the `change` event: picking a swatch sets `input.value` and dispatches `change`; the reset button doesn't touch the picker directly, it only resets `input.value` - so `applyDefault()` was changed to dispatch `change` on every reset (previously it didn't fire any event) purely so the color picker's own `change` listener notices.
 
 ---
+
+## Updates (`Presta_Spot_Updater`)
+
+The `Update URI` header (`https://www.the-loom.de/extensions/prestaspot/`) makes WordPress ask the filter `update_plugins_www.the-loom.de` instead of wordpress.org. The filter reads `update.json` from that address; WordPress compares the versions itself. `plugins_api` feeds the "View details" modal from the same file. A `package` outside that address, an HTTP error or unusable JSON leaves WordPress's answer unchanged. The hook is registered on `plugins_loaded`, not only in the admin, because update checks also run via cron.
+
+`update.json` and the ZIP are published by Extendant (on the-loom.de) from the GitHub release; the changelog shown in WordPress is the release text. A manifest without a `sha256` counts as unusable. `upgrader_pre_download` downloads the plugin's own update itself and compares it with the checksum stored with the update entry; this catches a damaged or swapped ZIP, not a compromised the-loom.de.
 
 ## Adding a New Setting/Attribute (quick reference)
 

@@ -14,6 +14,10 @@ Lightweight PrestaShop integration for WordPress. Displays content from a connec
 2. Go to **PrestaSpot** in the WordPress admin menu.
 3. Enter your shop's root URL and Webservice API key, then save.
 
+## Updates
+
+New versions are offered on the WordPress Plugins screen and come from www.the-loom.de. Versions up to 0.16.4 have to be updated by hand once.
+
 ## Usage
 
 ### Block

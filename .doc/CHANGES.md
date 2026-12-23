@@ -1,5 +1,14 @@
 # PrestaSpot - Changelog
 
+## 0.17.0 (2026-12-23) - Updates from the-loom.de
+
+PrestaSpot can now be updated from within WordPress.
+
+- The plugin checks www.the-loom.de for new versions, offers "View details" and installs updates from the Plugins screen (`Presta_Spot_Updater`, `Update URI` header).
+- Only download addresses below `https://www.the-loom.de/extensions/prestaspot/` are accepted.
+- The downloaded ZIP is checked against the SHA-256 checksum from `update.json`; on a mismatch nothing is installed.
+- Installations of 0.16.4 or earlier have to be updated by hand once.
+
 ## 0.16.4 (2026-10-19) - Security: API key no longer in public HTML
 
 - **Security fix:** product image URLs used the webservice route with `?ws_key=<API key>`, which printed the key into the public HTML of every page showing products. Images now use the shop's public image path (`/img/p/<digit folders>/<image id>-<type>.jpg`), so no key is ever output. **If you ran 0.16.3 or earlier, treat the key as exposed:** update, clear page/CDN caches, restrict the key to read-only (it no longer needs the `images` resource), create a new key and delete the old one.
