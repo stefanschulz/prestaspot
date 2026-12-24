@@ -207,7 +207,7 @@ A release is a pushed tag `vX.Y.Z`; `.github/workflows/release.yml` does the res
 
 4. Watch the **Release** run under the repository's Actions tab; the release (with `prestaspot-X.Y.Z.zip`) appears on success. If it fails, nothing was published - fix the cause, then delete the tag (`git tag -d vX.Y.Z` and `git push origin :refs/tags/vX.Y.Z`) and tag again.
 
-Extendant on the-loom.de picks the release up and publishes it for installed plugins. Start each `.doc/CHANGES.md` entry with one plain sentence: the website uses it as the post's short line.
+Extendant on the-loom.de picks the release up and publishes it for installed plugins. For how to write a `.doc/CHANGES.md` entry, see [CLAUDE.md](../CLAUDE.md).
 
 A tag only triggers the workflow if the workflow file exists in the tagged commit. `php build-package.php` builds the same ZIP locally into `.releases/` (kept permanently, never deleted by later builds).
 
