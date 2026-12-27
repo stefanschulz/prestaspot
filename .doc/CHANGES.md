@@ -1,5 +1,33 @@
 # PrestaSpot - Changelog
 
+## 0.18.0 (2026-12-27) - Reliability, language and block fixes
+
+Category filters now include every product assigned to a category, and cards and links follow your page's language, so existing pages may look different. Short shop outages no longer empty your pages or slow down every visit.
+
+- The category filter lists all products assigned to a category, not only those with it as main category.
+- The shop language is the chosen one, else the page's (Polylang, WPML, WordPress), else the first active one; inactive languages are no longer used.
+- Product links open the shop page in the language of the card.
+- A failed shop request is retried after one minute (five if the key is rejected) instead of on every page view.
+- Outages are no longer cached as shop data; the last data fetched successfully stays visible.
+- A shop URL that doesn't lead to the webservice is reported, including the address it redirects to.
+- The dashboard error notice shows one line per kind of data and stays until that data can be fetched again.
+- While the category list can't be fetched (e.g. missing `categories` permission), a `category_name` filter shows nothing instead of all products.
+- The settings page lists the webservice permissions the plugin needs, `languages` included.
+- Visitors no longer see the pointer to the settings when there are no products.
+- Block: wide/full alignment and additional CSS classes now work on the site.
+- Block: newly inserted blocks start with the global defaults, including the new sort option "PrestaShop order".
+- Block: theme colors given as `var(--name, #hex)` are applied; other color values show a hint.
+- Three-digit hex colors get readable button and badge text.
+- A one-column grid stays one column on tablets.
+- List view: a product without image keeps name and description in one column.
+- Paragraphs and list items in short descriptions are no longer glued together.
+- `category_name` matches names with umlauts and `&`.
+- The color fields stay usable if the color picker can't start.
+- Incomplete settings submissions no longer cause a fatal error.
+- Deleting the plugin removes all its settings, the API key included, and its cached data.
+- Added the translation template `languages/prestaspot.pot`.
+- Dev: `composer lint` has a ruleset for security, SQL and translation checks.
+
 ## 0.17.0 (2026-12-23) - Updates from the-loom.de
 
 PrestaSpot can now be updated from within WordPress.
