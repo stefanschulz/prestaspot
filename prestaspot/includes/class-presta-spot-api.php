@@ -15,6 +15,10 @@ if (!defined('ABSPATH')) {
 
 class Presta_Spot_Api
 {
+    // How long a failed request is not repeated; longer where only a settings change helps.
+    private const RETRY_SECONDS = MINUTE_IN_SECONDS;
+    private const RETRY_SECONDS_DENIED = 5 * MINUTE_IN_SECONDS;
+
     private Presta_Spot_Settings $settings;
 
     public function __construct(Presta_Spot_Settings $settings)
@@ -66,7 +70,6 @@ class Presta_Spot_Api
             // Stock is deliberately NOT requested here - "quantity" has no getter on Product's webservice
             // mapping and always comes back 0; real stock is fetched separately via get_stock_quantities().
             'display' => '[id,name,description_short,link_rewrite,id_default_image,price,on_sale]',
-            'output_format' => 'JSON',
             'filter[active]' => '1',
             'limit' => '0,' . $limit,
         );
@@ -83,22 +86,10 @@ class Presta_Spot_Api
         }
         $args = array_merge($args, self::build_sort_args($sort));
 
-        $url = add_query_arg($args, trailingslashit($shop_url) . 'api/products');
-
-        $response = wp_remote_get($url, array(
-            'headers' => array('Authorization' => 'Basic ' . base64_encode($api_key . ':')),
-            'timeout' => 10,
-        ));
-
-        if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
-            $error_msg = is_wp_error($response) ? $response->get_error_message() : 'HTTP ' . wp_remote_retrieve_response_code($response);
-            set_transient('prestaspot_api_error', sprintf(__('PrestaSpot: unable to fetch products – %s', 'prestaspot'), $error_msg), 5 * MINUTE_IN_SECONDS);
-            error_log('[PrestaSpot] API error fetching products: ' . $error_msg);
+        $raw_products = $this->request($shop_url, $api_key, 'products', $args);
+        if (null === $raw_products) {
             return array();
         }
-
-        $body = json_decode(wp_remote_retrieve_body($response), true);
-        $raw_products = $body['products'] ?? array();
         $currency = $this->get_shop_currency($shop_url, $api_key);
         $quantities = $this->is_stock_managed($shop_url, $api_key)
             ? $this->get_stock_quantities($shop_url, $api_key, array_map(fn($product) => absint($product['id'] ?? 0), $raw_products))
@@ -166,28 +157,14 @@ class Presta_Spot_Api
             return array();
         }
 
-        $url = add_query_arg(array(
+        $rows = $this->request($shop_url, $api_key, 'stock_availables', array(
             'display' => '[id_product,quantity]',
-            'output_format' => 'JSON',
             'filter[id_product]' => '[' . implode('|', $product_ids) . ']',
             'filter[id_product_attribute]' => '0',
-        ), trailingslashit($shop_url) . 'api/stock_availables');
-
-        $response = wp_remote_get($url, array(
-            'headers' => array('Authorization' => 'Basic ' . base64_encode($api_key . ':')),
-            'timeout' => 10,
         ));
 
-        if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
-            $error_msg = is_wp_error($response) ? $response->get_error_message() : 'HTTP ' . wp_remote_retrieve_response_code($response);
-            set_transient('prestaspot_api_error', sprintf(__('PrestaSpot: unable to fetch stock quantities – %s', 'prestaspot'), $error_msg), 5 * MINUTE_IN_SECONDS);
-            error_log('[PrestaSpot] API error fetching stock quantities: ' . $error_msg);
-            return array();
-        }
-
-        $body = json_decode(wp_remote_retrieve_body($response), true);
         $quantities = array();
-        foreach ($body['stock_availables'] ?? array() as $stock) {
+        foreach ($rows ?? array() as $stock) {
             $quantities[absint($stock['id_product'] ?? 0)] = (int)($stock['quantity'] ?? 0);
         }
 
@@ -295,45 +272,98 @@ class Presta_Spot_Api
      */
     private function get_shop_languages(string $shop_url, string $api_key): array
     {
-        $cache_key = 'prestaspot_languages_' . md5($shop_url);
+        $rows = $this->get_reference_data(
+            'prestaspot_languages_' . self::connection_id($shop_url, $api_key),
+            $shop_url,
+            $api_key,
+            'languages',
+            array('display' => '[id,name,iso_code]')
+        );
+
+        // Unlike product/category names, a language's own "name" isn't itself
+        // translated per-language - it's already a single plain string.
+        return array_map(
+            fn($language) => array(
+                'id' => absint($language['id'] ?? 0),
+                'name' => (string)($language['name'] ?? ''),
+                'iso_code' => strtolower((string)($language['iso_code'] ?? '')),
+            ),
+            $rows ?? array()
+        );
+    }
+
+    // Separates what is remembered per shop and key, without storing the key itself.
+    private static function connection_id(string $shop_url, string $api_key): string
+    {
+        return md5($shop_url . '|' . $api_key);
+    }
+
+    /**
+     * Slow-changing shop data: fresh for a day. While it can't be fetched, the
+     * last good answer (kept a week) is used; null if there is none.
+     */
+    private function get_reference_data(string $cache_key, string $shop_url, string $api_key, string $resource, array $args): ?array
+    {
         $cached = get_transient($cache_key);
-        if ($cached !== false) {
+        if (false !== $cached) {
             return $cached;
         }
 
-        $url = add_query_arg(array(
-            'display' => '[id,name,iso_code]',
-            'output_format' => 'JSON',
-        ), trailingslashit($shop_url) . 'api/languages');
+        $rows = $this->request($shop_url, $api_key, $resource, $args);
+        if (null === $rows) {
+            $last = get_transient($cache_key . '_last');
+            return is_array($last) ? $last : null;
+        }
+
+        set_transient($cache_key, $rows, DAY_IN_SECONDS);
+        set_transient($cache_key . '_last', $rows, WEEK_IN_SECONDS);
+
+        return $rows;
+    }
+
+    /**
+     * One webservice GET. Returns the resource's rows, or null on failure.
+     * A failed request is not repeated for a while.
+     */
+    private function request(string $shop_url, string $api_key, string $resource, array $args): ?array
+    {
+        $args['output_format'] = 'JSON';
+        $url = add_query_arg($args, trailingslashit($shop_url) . 'api/' . $resource);
+        $connection = self::connection_id($shop_url, $api_key);
+        // An unreachable shop blocks everything, an HTTP error only the request that got it.
+        $unreachable_key = 'prestaspot_down_' . $connection;
+        $failed_key = 'prestaspot_failed_' . md5($connection . $url);
+        if (false !== get_transient($unreachable_key) || false !== get_transient($failed_key)) {
+            return null;
+        }
 
         $response = wp_remote_get($url, array(
             'headers' => array('Authorization' => 'Basic ' . base64_encode($api_key . ':')),
             'timeout' => 10,
         ));
 
-        if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
-            $error_msg = is_wp_error($response) ? $response->get_error_message() : 'HTTP ' . wp_remote_retrieve_response_code($response);
-            set_transient('prestaspot_api_error', sprintf(__('PrestaSpot: unable to fetch languages – %s', 'prestaspot'), $error_msg), 5 * MINUTE_IN_SECONDS);
-            error_log('[PrestaSpot] API error fetching languages: ' . $error_msg);
-            return array();
+        if (is_wp_error($response)) {
+            set_transient($unreachable_key, 1, self::RETRY_SECONDS);
+            $this->report_error($resource, $response->get_error_message());
+            return null;
+        }
+
+        $code = (int)wp_remote_retrieve_response_code($response);
+        if (200 !== $code) {
+            set_transient($failed_key, 1, in_array($code, array(401, 403), true) ? self::RETRY_SECONDS_DENIED : self::RETRY_SECONDS);
+            $this->report_error($resource, 'HTTP ' . $code);
+            return null;
         }
 
         $body = json_decode(wp_remote_retrieve_body($response), true);
-        // Unlike product/category names, a language's own "name" isn't itself
-        // translated per-language - it's already a single plain string.
-        $languages = array_map(
-            fn($language) => array(
-                'id' => absint($language['id'] ?? 0),
-                'name' => (string)($language['name'] ?? ''),
-                'iso_code' => strtolower((string)($language['iso_code'] ?? '')),
-            ),
-            $body['languages'] ?? array()
-        );
 
-        // Shop languages change rarely, so this is cached longer than products.
-        set_transient($cache_key, $languages, DAY_IN_SECONDS);
+        return $body[$resource] ?? array();
+    }
 
-        return $languages;
+    private function report_error(string $resource, string $message): void
+    {
+        set_transient('prestaspot_api_error', sprintf(__('PrestaSpot: unable to fetch %1$s – %2$s', 'prestaspot'), $resource, $message), 5 * MINUTE_IN_SECONDS);
+        error_log('[PrestaSpot] API error fetching ' . $resource . ': ' . $message);
     }
 
     /**
@@ -389,7 +419,6 @@ class Presta_Spot_Api
 
         $args = array(
             'display' => '[symbol,precision]',
-            'output_format' => 'JSON',
             'filter[active]' => '1',
             'limit' => '0,1',
         );
@@ -399,26 +428,12 @@ class Presta_Spot_Api
             $args['language'] = (string)$languages[0]['id'];
         }
 
-        $url = add_query_arg($args, trailingslashit($shop_url) . 'api/currencies');
-
-        $response = wp_remote_get($url, array(
-            'headers' => array('Authorization' => 'Basic ' . base64_encode($api_key . ':')),
-            'timeout' => 10,
-        ));
-
-        if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
-            $error_msg = is_wp_error($response) ? $response->get_error_message() : 'HTTP ' . wp_remote_retrieve_response_code($response);
-            set_transient('prestaspot_api_error', sprintf(__('PrestaSpot: unable to fetch currency – %s', 'prestaspot'), $error_msg), 5 * MINUTE_IN_SECONDS);
-            error_log('[PrestaSpot] API error fetching currency: ' . $error_msg);
-        } else {
-            $body = json_decode(wp_remote_retrieve_body($response), true);
-            $first = $body['currencies'][0] ?? null;
-            if ($first) {
-                $currency = array(
-                    'symbol' => self::localized_value($first['symbol'] ?? ''),
-                    'precision' => absint($first['precision'] ?? 2),
-                );
-            }
+        $first = $this->request($shop_url, $api_key, 'currencies', $args)[0] ?? null;
+        if ($first) {
+            $currency = array(
+                'symbol' => self::localized_value($first['symbol'] ?? ''),
+                'precision' => absint($first['precision'] ?? 2),
+            );
         }
 
         set_transient($cache_key, $currency, DAY_IN_SECONDS);
@@ -443,23 +458,12 @@ class Presta_Spot_Api
 
         $managed = '0';
 
-        $url = add_query_arg(array(
+        $first = $this->request($shop_url, $api_key, 'configurations', array(
             'display' => '[name,value]',
-            'output_format' => 'JSON',
             'filter[name]' => 'PS_STOCK_MANAGEMENT',
-        ), trailingslashit($shop_url) . 'api/configurations');
-
-        $response = wp_remote_get($url, array(
-            'headers' => array('Authorization' => 'Basic ' . base64_encode($api_key . ':')),
-            'timeout' => 10,
-        ));
-
-        if (!is_wp_error($response) && wp_remote_retrieve_response_code($response) === 200) {
-            $body = json_decode(wp_remote_retrieve_body($response), true);
-            $first = $body['configurations'][0] ?? null;
-            if ($first && !empty($first['value'])) {
-                $managed = '1';
-            }
+        ))[0] ?? null;
+        if ($first && !empty($first['value'])) {
+            $managed = '1';
         }
 
         set_transient($cache_key, $managed, DAY_IN_SECONDS);
@@ -490,7 +494,6 @@ class Presta_Spot_Api
 
         $args = array(
             'display' => '[id,name]',
-            'output_format' => 'JSON',
             'filter[active]' => '1',
         );
         // Same untranslated-field 500 as get_shop_currency() above.
@@ -499,29 +502,14 @@ class Presta_Spot_Api
             $args['language'] = (string)$languages[0]['id'];
         }
 
-        $url = add_query_arg($args, trailingslashit($shop_url) . 'api/categories');
-
-        $response = wp_remote_get($url, array(
-            'headers' => array('Authorization' => 'Basic ' . base64_encode($api_key . ':')),
-            'timeout' => 10,
-        ));
-
-        $categories = array();
-        if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
-            $error_msg = is_wp_error($response) ? $response->get_error_message() : 'HTTP ' . wp_remote_retrieve_response_code($response);
-            set_transient('prestaspot_api_error', sprintf(__('PrestaSpot: unable to fetch categories – %s', 'prestaspot'), $error_msg), 5 * MINUTE_IN_SECONDS);
-            error_log('[PrestaSpot] API error fetching categories: ' . $error_msg);
-        } else {
-            $body = json_decode(wp_remote_retrieve_body($response), true);
-            $categories = array_map(
-                fn($category) => array(
-                    'id' => absint($category['id'] ?? 0),
-                    'name' => self::localized_value($category['name'] ?? ''),
-                ),
-                $body['categories'] ?? array()
-            );
-            usort($categories, fn($a, $b) => strnatcasecmp($a['name'], $b['name']));
-        }
+        $categories = array_map(
+            fn($category) => array(
+                'id' => absint($category['id'] ?? 0),
+                'name' => self::localized_value($category['name'] ?? ''),
+            ),
+            $this->request($shop_url, $api_key, 'categories', $args) ?? array()
+        );
+        usort($categories, fn($a, $b) => strnatcasecmp($a['name'], $b['name']));
 
         // Shop categories change rarely, cached like languages/currency.
         set_transient($cache_key, $categories, DAY_IN_SECONDS);
