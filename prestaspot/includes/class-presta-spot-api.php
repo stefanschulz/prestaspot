@@ -40,18 +40,7 @@ class Presta_Spot_Api
         }
 
         $limit = max(1, $limit);
-        if ($language_override_id > 0) {
-            $language_id = $language_override_id;
-        } else {
-            $language_id = $this->resolve_language_id($shop_url, $api_key);
-            if (0 === $language_id) {
-                // Unscoped multilingual fields can 500 the webservice - same fix as get_shop_currency() below.
-                $shop_languages = $this->get_shop_languages($shop_url, $api_key);
-                if (!empty($shop_languages)) {
-                    $language_id = $shop_languages[0]['id'];
-                }
-            }
-        }
+        $language_id = $this->resolve_language_id($shop_url, $api_key, $language_override_id);
         $image_type = $this->settings->get_image_type();
         $cache_key = 'prestaspot_products_v2_' . md5(self::connection_id($shop_url, $api_key) . '|' . $limit . '|' . $category_id . '|' . $language_id . '|' . ($on_sale ? '1' : '0') . '|' . $sort . '|' . $image_type);
         $cached = get_transient($cache_key);
@@ -236,51 +225,73 @@ class Presta_Spot_Api
     }
 
     /**
-     * Maps the current site language (Polylang or WPML) to a matching
-     * PrestaShop language id, or 0 if neither is active or nothing matches.
+     * The shop language to request: the chosen one while it is active, else the
+     * one matching the page, else the first active one. Scoping matters, as
+     * unscoped multilingual fields can 500 the webservice.
      */
-    private function resolve_language_id(string $shop_url, string $api_key): int
+    private function resolve_language_id(string $shop_url, string $api_key, int $choice): int
     {
-        $iso_code = $this->get_current_language_iso_code();
-        if ('' === $iso_code) {
+        $languages = $this->get_shop_languages($shop_url, $api_key);
+        $ids = array_column($languages, 'id');
+        // Without the list (e.g. no languages permission) the choice can't be checked.
+        if (!$ids || in_array($choice, $ids, true)) {
+            return $choice;
+        }
+
+        return self::match_language($this->get_current_locale(), $languages) ?: $ids[0];
+    }
+
+    /**
+     * Best match for a locale such as "en_GB" or "de_DE_formal": the full locale,
+     * then the language part of language_code, then iso_code. 0 if none.
+     *
+     * @param array<int, array{id: int, iso_code: string, language_code: string, locale: string}> $languages
+     */
+    public static function match_language(string $locale, array $languages): int
+    {
+        if ('' === $locale) {
             return 0;
         }
 
-        foreach ($this->get_shop_languages($shop_url, $api_key) as $language) {
-            if ($iso_code === $language['iso_code']) {
-                return $language['id'];
+        $parts = explode('-', strtolower(str_replace('_', '-', $locale)));
+        $full = implode('-', array_slice($parts, 0, 2));
+        $rules = array(
+            fn($language) => $full === $language['locale'] || $full === $language['language_code'],
+            fn($language) => $parts[0] === explode('-', $language['language_code'])[0],
+            fn($language) => $parts[0] === $language['iso_code'],
+        );
+        foreach ($rules as $matches) {
+            foreach ($languages as $language) {
+                if ($matches($language)) {
+                    return $language['id'];
+                }
             }
         }
 
         return 0;
     }
 
-    // Polylang first, then WPML; both active at once isn't realistic outside a migration.
-    private function get_current_language_iso_code(): string
+    // Polylang first, then WPML (both at once isn't realistic), else WordPress's own.
+    private function get_current_locale(): string
     {
-        $iso_code = $this->get_current_polylang_iso_code();
-        if ('' !== $iso_code) {
-            return $iso_code;
-        }
-
-        return $this->get_current_wpml_iso_code();
+        // Not determine_locale(): in the editor preview that is the user's profile language.
+        return $this->get_current_polylang_locale() ?: $this->get_current_wpml_locale() ?: (string)get_locale();
     }
 
     // Polylang's "slug" is admin-editable and not guaranteed ISO 639-1
     // (could be renamed to "deutsch"), so the locale is used instead.
-    private function get_current_polylang_iso_code(): string
+    private function get_current_polylang_locale(): string
     {
         if (!function_exists('pll_current_language')) {
             return '';
         }
 
-        $locale = pll_current_language('locale');
-        return $locale ? strtolower(substr($locale, 0, 2)) : '';
+        return (string)pll_current_language('locale');
     }
 
     // Same issue as Polylang's slug: WPML's own codes aren't always ISO
     // 639-1 (e.g. "zh-hans"), so its per-language default_locale is used instead.
-    private function get_current_wpml_iso_code(): string
+    private function get_current_wpml_locale(): string
     {
         if (!defined('ICL_SITEPRESS_VERSION')) {
             return '';
@@ -292,22 +303,22 @@ class Presta_Spot_Api
         }
 
         $languages = apply_filters('wpml_active_languages', null, array('skip_missing' => 0));
-        $locale = $languages[$current_code]['default_locale'] ?? '';
-
-        return $locale ? strtolower(substr($locale, 0, 2)) : '';
+        return (string)($languages[$current_code]['default_locale'] ?? '');
     }
 
     /**
-     * @return array<int, array{id: int, name: string, iso_code: string}>
+     * The shop's active languages; codes and locales in lower case.
+     *
+     * @return array<int, array{id: int, name: string, iso_code: string, language_code: string, locale: string}>
      */
     private function get_shop_languages(string $shop_url, string $api_key): array
     {
         $rows = $this->get_reference_data(
-            'prestaspot_languages_' . self::connection_id($shop_url, $api_key),
+            'prestaspot_languages_v2_' . self::connection_id($shop_url, $api_key),
             $shop_url,
             $api_key,
             'languages',
-            array('display' => '[id,name,iso_code]')
+            array('display' => '[id,name,iso_code,language_code,locale]', 'filter[active]' => '1')
         );
 
         // Unlike product/category names, a language's own "name" isn't itself
@@ -317,6 +328,8 @@ class Presta_Spot_Api
                 'id' => absint($language['id'] ?? 0),
                 'name' => (string)($language['name'] ?? ''),
                 'iso_code' => strtolower((string)($language['iso_code'] ?? '')),
+                'language_code' => strtolower((string)($language['language_code'] ?? '')),
+                'locale' => strtolower((string)($language['locale'] ?? '')),
             ),
             $rows ?? array()
         );

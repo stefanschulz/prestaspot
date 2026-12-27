@@ -6,7 +6,7 @@ Lightweight PrestaShop integration for WordPress. Displays content from a connec
 
 - WordPress 6.4+
 - PHP 8.0+
-- A PrestaShop store with the Webservice API enabled and an API key with read access to the `products`, `currencies`, `categories`, `configurations`, and `stock_availables` resources. Add `languages` too if your **shop** (not just your WordPress site) has more than one language configured - PrestaSpot uses that access to always scope requests to a specific shop language (which a shop with incomplete translation coverage on some products otherwise needs to avoid its product requests failing outright), to auto-detect the right one for Polylang/WPML, and to back the block/shortcode's manual language override. Without `languages`, PrestaSpot keeps reporting that it cannot read them.
+- A PrestaShop store with the Webservice API enabled and an API key with read access to the `products`, `currencies`, `categories`, `configurations`, and `stock_availables` resources. Add `languages` too if your **shop** (not just your WordPress site) has more than one language configured - PrestaSpot uses that access to always scope requests to a specific shop language (which a shop with incomplete translation coverage on some products otherwise needs to avoid its product requests failing outright), to pick the one matching the page's language, and to back the block/shortcode's manual language override. Without `languages`, PrestaSpot keeps reporting that it cannot read them.
 
 ## Setup
 
@@ -44,11 +44,15 @@ Any product PrestaShop has flagged on_sale also gets a diagonal "Sale" ribbon ac
 
 `show_stock_status="yes"` (default `yes`) shows an "In Stock"/"Out of Stock" label right after the price. This only appears for shops that actually have PrestaShop's stock management enabled ("Enable stock management" in **Shop Parameters → Products**) - on a shop where it's off, the label is simply never shown, rather than displaying a misleading "Out of Stock" based on stock data nobody maintains.
 
-## Multilingual sites (Polylang or WPML)
+## Multilingual sites
 
-If [Polylang](https://wordpress.org/plugins/polylang/) or [WPML](https://wpml.org/) is active, PrestaSpot automatically requests product data in the PrestaShop language matching the page's current language, so names and descriptions stay in sync with the rest of the page instead of always showing the shop's default language. This needs no configuration beyond granting the Webservice API key GET access to the `languages` resource too (see Requirements) - without it, or without either plugin, PrestaSpot falls back to its normal behavior unchanged. If both plugins are somehow active at once, Polylang takes precedence.
+PrestaSpot requests product data in one of the shop's **active** languages:
 
-Without Polylang or WPML - or on a page where you deliberately want a different shop language than the page's own - the block's "Language" dropdown (or the shortcode's `language_id`/`language` attributes) lets you pick one explicitly, overriding automatic detection. `languages` API access is required for this too.
+1. the one chosen in the block's "Language" dropdown (or with the shortcode's `language_id`/`language` attributes);
+2. otherwise the one matching the page's language, as reported by [Polylang](https://wordpress.org/plugins/polylang/) or [WPML](https://wpml.org/) (Polylang takes precedence), or without either of them by the WordPress site language;
+3. otherwise the shop's first active language.
+
+This needs no configuration beyond granting the Webservice API key GET access to the `languages` resource (see Requirements).
 
 Text you type directly into a block or shortcode (e.g. a custom shop link label) is already per-language with either plugin, since each translated page is its own independent post - no plugin-specific setup needed there either. Only a *global default* set on the PrestaSpot settings page (rather than overridden per block/shortcode) is shared across all languages.
 

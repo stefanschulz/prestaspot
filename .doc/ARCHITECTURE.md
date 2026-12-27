@@ -204,60 +204,25 @@ Note: PrestaShop's own structural categories ("Root", "Home") come back in this 
 
 ### Manual Language Override (`get_languages()`, `resolve_language_id_by_code()`)
 
-Same shape and role as `get_categories()`/`resolve_category_id_by_name()` above, for letting a block/shortcode instance pick a specific shop language instead of relying purely on automatic Polylang/WPML detection (see the next section) - useful on a site running neither plugin, or for a page that deliberately wants a different shop language than its own. `public function get_languages(): array` (`[{id: int, name: string, iso_code: string}, ...]`) is a thin public wrapper around the already-`private`/cached `get_shop_languages()` (adds `name` to its `display=[...]`, previously just `[id,iso_code]`) - backs both `Presta_Spot_Block::get_languages_route()` (the block editor's language picker) and `resolve_language_id_by_code()`. Unlike category/currency names, a language's own `name` field isn't itself a multilingual/translatable value (each language resource entry just has one plain string), so there's no untranslated-field-crashes-the-webservice concern here.
+Same shape and role as `get_categories()`/`resolve_category_id_by_name()` above, for letting a block/shortcode instance pick a specific shop language instead of relying on automatic detection (see the next section) - for a page that deliberately wants a different shop language than its own. `public function get_languages(): array` (`[{id: int, name: string, iso_code: string}, ...]`) is a thin public wrapper around the already-`private`/cached `get_shop_languages()` (adds `name` to its `display=[...]`, previously just `[id,iso_code]`) - backs both `Presta_Spot_Block::get_languages_route()` (the block editor's language picker) and `resolve_language_id_by_code()`. Unlike category/currency names, a language's own `name` field isn't itself a multilingual/translatable value (each language resource entry just has one plain string), so there's no untranslated-field-crashes-the-webservice concern here.
 
-`public function resolve_language_id_by_code(string $code): int` - case-insensitive match against `iso_code` (PrestaShop's own, not always the ISO code you'd expect - e.g. English can be `gb`), `0` (= fall through to automatic detection) if nothing matches. Used by `Presta_Spot_Renderer::render()` for the shortcode's `language` attribute, same `language_id`-wins-if-both-given precedence as `category_id`/`category_name`. `Presta_Spot_Api::get_products()` takes the resolved id as `$language_override_id`; when `> 0` it's used as-is, skipping `resolve_language_id()`/the automatic-detection fallback chain below entirely.
+`public function resolve_language_id_by_code(string $code): int` - case-insensitive match against `iso_code` (PrestaShop's own, not always the ISO code you'd expect - e.g. English can be `gb`), `0` (= fall through to automatic detection) if nothing matches. Used by `Presta_Spot_Renderer::render()` for the shortcode's `language` attribute, same `language_id`-wins-if-both-given precedence as `category_id`/`category_name`. `Presta_Spot_Api::get_products()` takes the resolved id as `$language_override_id` and passes it to `resolve_language_id()`, which uses it while that language is active (see below).
 
-### Multilingual plugin language sync (`resolve_language_id()`)
+### Choosing the shop language (`resolve_language_id()`)
 
-Product data is requested in the PrestaShop language matching the page's current language - as reported by whichever supported multilingual plugin is active (Polylang, then WPML) - so multilingual sites don't always see the shop's default-language text. Fully additive/optional - degrades gracefully to the pre-0.7.0 behavior (the array-normalization case above) when no supported plugin is active or no shop language matches:
+Product data is always requested in one specific shop language. The order:
 
-```php
-private function resolve_language_id(string $shop_url, string $api_key): int
-{
-    $iso_code = $this->get_current_language_iso_code(); // '' if neither plugin is active
-    if ('' === $iso_code) {
-        return 0;
-    }
-    foreach ($this->get_shop_languages($shop_url, $api_key) as $language) {
-        if ($iso_code === $language['iso_code']) {
-            return $language['id'];
-        }
-    }
-    return 0; // no PrestaShop language matches the current site language
-}
+1. A `language_id`/`language` chosen on the block or shortcode, while that language is active in the shop.
+2. The active shop language matching the page's language, as reported by Polylang or WPML (Polylang first), or without either by WordPress (`get_locale()`, not `determine_locale()`: in the editor preview that is the user's profile language).
+3. The first active shop language - also when a multilingual plugin is active but none of the shop's languages matches.
 
-private function get_current_language_iso_code(): string
-{
-    $iso_code = $this->get_current_polylang_iso_code();
-    return '' !== $iso_code ? $iso_code : $this->get_current_wpml_iso_code();
-}
-```
+`match_language()` compares a locale such as `en_GB` against the shop's `locale`/`language_code` in full, then against the language part of `language_code`, then against `iso_code`. So `en_GB` finds a language with `iso_code` `gb`.
 
-Polylang is tried first, WPML second; both running at once isn't a realistic scenario outside a migration, so a simple first-match order is fine rather than needing to reconcile the two.
+- **Polylang**: `pll_current_language('locale')`, not the default slug, which an admin can rename. Guarded by `function_exists()`.
+- **WPML**: the current code from `wpml_current_language`, looked up in `wpml_active_languages` for its `default_locale`. Guarded by `defined('ICL_SITEPRESS_VERSION')`.
+- **Shop languages**: `GET /api/languages?display=[id,name,iso_code,language_code,locale]&filter[active]=1`, cached like the other reference data. Inactive languages are neither used nor offered.
 
-- **Polylang**: `pll_current_language('locale')` (not the default `pll_current_language()`, which returns Polylang's admin-editable URL *slug* - not guaranteed to be an ISO 639-1 code at all, e.g. an admin could rename it to `"deutsch"`) truncated to its first 2 characters. The WordPress locale is tied to the site's actual translation files rather than a customizable setting, so it's the more reliable source for a real ISO 639-1 code. Guarded by `function_exists('pll_current_language')`.
-- **WPML**: same underlying problem, different cause - WPML's own language codes aren't guaranteed 2-letter ISO 639-1 either (e.g. `zh-hans`, or a fully custom admin-defined code), so the same locale-based approach is used: `apply_filters('wpml_current_language', null)` gets the current code, then that code is looked up in `apply_filters('wpml_active_languages', null, ['skip_missing' => 0])` for its `default_locale` (WordPress-style, e.g. `de_DE`), truncated the same way. Guarded by `defined('ICL_SITEPRESS_VERSION')` - `apply_filters()` on an unregistered filter just returns the given default (`null`) rather than erroring, but the constant check avoids doing the (harmless but pointless) double filter call when WPML isn't there at all.
-- **Shop languages**: `GET {shop_url}/api/languages?display=[id,iso_code]` - **not** `filter[id_lang]` (that key doesn't exist for this purpose; PrestaShop's language scoping is the separate top-level `language` parameter used in the products request above). Requires the Webservice API key to additionally have GET access to the `languages` resource - if it doesn't, the request 403s, `get_shop_languages()` returns `[]`, and language sync silently falls back to off (same as no multilingual plugin) rather than breaking product fetching. Cached in its own transient (`prestaspot_languages_{md5(shop_url)}`) for `DAY_IN_SECONDS`, independent of `cache_duration`, since a shop's configured languages practically never change - much more stable than the product list.
-- **Matching**: case-sensitive-safe compare of two already-lowercased 2-letter strings (both ISO-code-resolving methods and `get_shop_languages()` lowercase their output before comparing/caching).
-
-### Unscoped-request fallback (bug fix, `get_products()`)
-
-`resolve_language_id()` itself still returns `0` when neither plugin is active or nothing matches - that contract is unchanged. But `get_products()` (not `resolve_language_id()`) now treats a `0` result as "try the shop's first available language before giving up", not as "leave the request unscoped":
-
-```php
-$language_id = $this->resolve_language_id($shop_url, $api_key);
-if (0 === $language_id) {
-    $shop_languages = $this->get_shop_languages($shop_url, $api_key);
-    if (!empty($shop_languages)) {
-        $language_id = $shop_languages[0]['id'];
-    }
-}
-```
-
-**Why**: confirmed via live testing (deliberately deactivating Polylang against a shop with a second, incompletely-translated language) that a genuinely unscoped request for a multilingual field - `name`, in particular - makes the webservice's own JSON serialization choke on the untranslated (null) entry and return an HTTP 500, exactly the same underlying quirk `get_shop_currency()` already had to work around for the `symbol` field (see above). `fetch_products()` treats any non-200 response as "no products" - so before this fix, a shop with 2+ configured languages and incomplete translation coverage could silently show an empty product list any time no multilingual plugin resolved a language for the current request. This predates and is independent of the `sort` feature; it was found *while* testing `sort=name_asc` (which exercises the exact same code path) but affects the plain, unsorted product listing equally.
-
-Same permission dependency as `get_shop_currency()`: this fallback only works when the Webservice API key has GET access to `languages` (see `get_shop_languages()` above) - without it, behavior is unchanged from before (unscoped request), which remains safe for a single-language shop and only actually breaks for a multi-language one that also happens to have incomplete translations, i.e., no regression for the common case either way.
+**Why always scoped**: an unscoped request for a multilingual field makes the webservice answer HTTP 500 if a product has no translation for one of the languages (seen with PrestaShop 9.1). Without GET access to `languages` the request stays unscoped unless a language was chosen by id, which is safe for a single-language shop.
 
 ---
 

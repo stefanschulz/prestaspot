@@ -64,6 +64,10 @@ abstract class FakeShopTestCase extends IntegrationTestCase
             $rows = array_filter($rows, fn($row) => (int)$query['filter']['id_category_default'] === $row['id_category_default']);
         }
 
+        if (isset($query['filter']['active'])) {
+            $rows = array_filter($rows, fn($row) => ($row['active'] ?? '1') === $query['filter']['active']);
+        }
+
         // PrestaShop answers an empty list with a bare "[]".
         return self::response(200, $rows ? wp_json_encode([$resource => array_values($rows)]) : '[]');
     }
