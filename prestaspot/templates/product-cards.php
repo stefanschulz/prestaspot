@@ -155,7 +155,12 @@ if (!empty($prestaspot_text_buffer)) {
 $prestaspot_is_list = 'list' === $view_mode;
 $prestaspot_container_class = $prestaspot_is_list ? 'prestaspot-list' : 'prestaspot-grid';
 $prestaspot_item_class = $prestaspot_is_list ? 'prestaspot-list-item' : 'prestaspot-card';
-$prestaspot_container_style = $prestaspot_is_list ? '' : ' style="--prestaspot-columns: ' . esc_attr(max(1, (int)$columns)) . ';"';
+// The medium-screen count is computed here: not every browser takes min() as a repeat() count.
+$prestaspot_container_style = $prestaspot_is_list ? '' : sprintf(
+    ' style="--prestaspot-columns: %1$d; --prestaspot-columns-medium: %2$d;"',
+    max(1, (int)$columns),
+    max(1, min(2, (int)$columns))
+);
 ?>
 <div class="<?php echo esc_attr($prestaspot_container_class); ?>"<?php echo $prestaspot_container_style; ?>>
     <?php if (empty($products)) : ?>
