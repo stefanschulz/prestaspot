@@ -630,12 +630,21 @@ class Presta_Spot_Api
             return null;
         }
 
+        $wanted = self::comparable_name($name);
         foreach ($categories as $category) {
-            if (strtolower($name) === strtolower($category['name'])) {
+            if (self::comparable_name($category['name']) === $wanted) {
                 return $category['id'];
             }
         }
 
         return 0;
+    }
+
+    // WordPress may store "&" as "&amp;" in a shortcode; strtolower() would leave "Ö" alone.
+    private static function comparable_name(string $name): string
+    {
+        $name = trim(html_entity_decode($name, ENT_QUOTES, 'UTF-8'));
+
+        return function_exists('mb_strtolower') ? mb_strtolower($name, 'UTF-8') : strtolower($name);
     }
 }
