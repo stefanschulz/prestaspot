@@ -18,6 +18,8 @@ class Presta_Spot_Api
     // How long a failed request is not repeated; longer where only a settings change helps.
     private const RETRY_SECONDS = MINUTE_IN_SECONDS;
     private const RETRY_SECONDS_DENIED = 5 * MINUTE_IN_SECONDS;
+    // Product ids per request, so that a large category doesn't overflow the URL.
+    private const IDS_PER_REQUEST = 250;
     private const RESOURCES = array('products', 'stock_availables', 'languages', 'currencies', 'configurations', 'categories');
 
     private Presta_Spot_Settings $settings;
@@ -78,8 +80,19 @@ class Presta_Spot_Api
             'filter[active]' => '1',
             'limit' => '0,' . $limit,
         );
+        $assigned = null;
         if ($category_id > 0) {
-            $args['filter[id_category_default]'] = (string)$category_id;
+            $assigned = $this->get_category_product_ids($shop_url, $api_key, $category_id);
+            if (array() === $assigned) {
+                return array(); // an empty category must not turn into "no filter"
+            }
+            if (null === $assigned) {
+                if (!$this->was_denied()) {
+                    return null;
+                }
+                // The key may not read categories: only the main category can be filtered then.
+                $args['filter[id_category_default]'] = (string)$category_id;
+            }
         }
         if ($on_sale) {
             $args['filter[on_sale]'] = '1';
@@ -90,8 +103,11 @@ class Presta_Spot_Api
             $args['language'] = (string)$language_id;
         }
         $args = array_merge($args, self::build_sort_args($sort));
+        if ($assigned && '' !== $sort && 0 === strpos($sort, 'date_')) {
+            $args['display'] = str_replace(']', ',date_add]', $args['display']); // needed to merge the parts
+        }
 
-        $raw_products = $this->request($shop_url, $api_key, 'products', $args);
+        $raw_products = $this->request_products($shop_url, $api_key, $args, $assigned, $limit, $sort);
         if (null === $raw_products) {
             return null;
         }
@@ -138,6 +154,94 @@ class Presta_Spot_Api
         }
 
         return array(trailingslashit($shop_url) . $path . '?controller=product&id_product=', $suffix);
+    }
+
+    // One request, or several if there are too many ids for one.
+    private function request_products(string $shop_url, string $api_key, array $args, ?array $ids, int $limit, string $sort): ?array
+    {
+        $parts = $ids ? array_chunk($ids, self::IDS_PER_REQUEST) : array(null);
+        $rows = array();
+        foreach ($parts as $part) {
+            if (null !== $part) {
+                $args['filter[id]'] = '[' . implode('|', $part) . ']';
+            }
+            $found = $this->request($shop_url, $api_key, 'products', $args);
+            if (null === $found) {
+                return null;
+            }
+            $rows = array_merge($rows, $found);
+            // Unsorted means by id, so the earlier parts come first.
+            if ('' === $sort && count($rows) >= $limit) {
+                break;
+            }
+        }
+
+        return count($parts) > 1 ? array_slice(self::sort_rows($rows, $sort), 0, $limit) : $rows;
+    }
+
+    // Orders rows from several requests the way the webservice orders one.
+    public static function sort_rows(array $rows, string $sort): array
+    {
+        [$field, $direction] = array_pad(explode('_', $sort, 2), 2, '');
+        $key = function (array $row) use ($field) {
+            if ('name' === $field) {
+                $name = self::comparable_name(self::localized_value($row['name'] ?? ''));
+                return function_exists('remove_accents') ? remove_accents($name) : $name;
+            }
+            if ('price' === $field) {
+                return (float)($row['price'] ?? 0);
+            }
+            return 'date' === $field ? (string)($row['date_add'] ?? '') : (int)($row['id'] ?? 0);
+        };
+        $sign = 'desc' === $direction ? -1 : 1;
+        usort($rows, function (array $a, array $b) use ($key, $sign) {
+            $first = $key($a);
+            $second = $key($b);
+            $order = is_string($first) ? strcmp($first, $second) : $first <=> $second;
+            return $sign * $order ?: (int)$a['id'] <=> (int)$b['id'];
+        });
+
+        return $rows;
+    }
+
+    /**
+     * Ids of all products assigned to a category, ascending; null if unknown.
+     */
+    private function get_category_product_ids(string $shop_url, string $api_key, int $category_id): ?array
+    {
+        $cache_key = 'prestaspot_category_products_' . self::connection_id($shop_url, $api_key) . '_' . $category_id;
+        $cached = get_transient($cache_key);
+        if (false !== $cached) {
+            return $cached;
+        }
+
+        $args = array('display' => 'full', 'filter[id]' => (string)$category_id);
+        // A language that has the texts: a missing translation makes PrestaShop answer 500.
+        $languages = $this->get_shop_languages($shop_url, $api_key);
+        if ($languages) {
+            $args['language'] = (string)$languages[0]['id'];
+        }
+
+        $rows = $this->request($shop_url, $api_key, 'categories', $args);
+        if (null === $rows) {
+            $last = $this->was_denied() ? false : get_transient($cache_key . '_last');
+            return is_array($last) ? $last : null;
+        }
+
+        $ids = array_map(fn($product) => absint($product['id'] ?? 0), $rows[0]['associations']['products'] ?? array());
+        sort($ids);
+
+        $ttl = $this->settings->get(Presta_Spot_Settings::CACHE_DURATION);
+        set_transient($cache_key, $ids, $ttl);
+        set_transient($cache_key . '_last', $ids, max($ttl, DAY_IN_SECONDS));
+
+        return $ids;
+    }
+
+    // Whether the request that last returned null was refused (401/403) rather than disturbed.
+    private function was_denied(): bool
+    {
+        return self::RETRY_SECONDS_DENIED === $this->retry_in;
     }
 
     // public static for direct Unit-test coverage (see tests/Unit/ and .doc/TESTING.md).

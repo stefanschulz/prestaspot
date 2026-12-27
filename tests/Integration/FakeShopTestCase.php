@@ -35,7 +35,10 @@ abstract class FakeShopTestCase extends IntegrationTestCase
             'currencies' => [['symbol' => '€', 'precision' => '2']],
             'configurations' => [['name' => 'PS_STOCK_MANAGEMENT', 'value' => '1']],
             'stock_availables' => [['id_product' => '1', 'quantity' => '5'], ['id_product' => '2', 'quantity' => '3']],
-            'categories' => [['id' => 4, 'name' => 'Men'], ['id' => 5, 'name' => 'Home & Garden']],
+            'categories' => [
+                ['id' => 4, 'name' => 'Men', 'associations' => ['products' => [['id' => '1']]]],
+                ['id' => 5, 'name' => 'Home & Garden', 'associations' => ['products' => [['id' => '2']]]],
+            ],
         ];
         add_filter('pre_http_request', [$this, 'answer'], 10, 3);
     }
@@ -66,6 +69,18 @@ abstract class FakeShopTestCase extends IntegrationTestCase
 
         if (isset($query['filter']['active'])) {
             $rows = array_filter($rows, fn($row) => ($row['active'] ?? '1') === $query['filter']['active']);
+        }
+
+        if (isset($query['filter']['id'])) {
+            $ids = array_map('intval', explode('|', trim($query['filter']['id'], '[]')));
+            $rows = array_filter($rows, fn($row) => in_array((int)($row['id'] ?? 0), $ids, true));
+        }
+        if (isset($query['sort'])) {
+            [$field, $direction] = [substr($query['sort'], 0, strrpos($query['sort'], '_')), substr($query['sort'], strrpos($query['sort'], '_') + 1)];
+            usort($rows, fn($a, $b) => ('DESC' === $direction ? -1 : 1) * (($a[$field] ?? '') <=> ($b[$field] ?? '')));
+        }
+        if (isset($query['limit'])) {
+            $rows = array_slice($rows, 0, (int)explode(',', $query['limit'])[1]);
         }
 
         // PrestaShop answers an empty list with a bare "[]".
