@@ -36,7 +36,8 @@
     ];
 
     const SORT_OPTIONS = [
-        { value: '', label: __( 'Default', 'prestaspot' ) },
+        { value: '', label: __( 'Global default', 'prestaspot' ) },
+        { value: 'shop_default', label: __( 'PrestaShop order', 'prestaspot' ) },
         { value: 'name_asc', label: __( 'Name (A–Z)', 'prestaspot' ) },
         { value: 'name_desc', label: __( 'Name (Z–A)', 'prestaspot' ) },
         { value: 'price_asc', label: __( 'Price (Low to High)', 'prestaspot' ) },
@@ -410,6 +411,15 @@
             return null;
         },
     } );
+
+    // Used by the inserter only, so blocks that are already saved are left as they are.
+    if ( window.prestaspotBlockDefaults ) {
+        blocks.registerBlockVariation( 'prestaspot/product-list', {
+            name: 'global-defaults',
+            isDefault: true,
+            attributes: window.prestaspotBlockDefaults,
+        } );
+    }
 } )(
     window.wp.blocks,
     window.wp.element,

@@ -45,6 +45,9 @@ class Presta_Spot_Renderer
         $sort = !empty($args['sort']) && in_array($args['sort'], Presta_Spot_Settings::SORTS, true)
             ? $args['sort']
             : $settings[Presta_Spot_Settings::SORT];
+        if (Presta_Spot_Settings::SORT_SHOP_DEFAULT === $sort) {
+            $sort = Presta_Spot_Settings::SORT_DEFAULT;
+        }
         $columns = !empty($args['columns']) ? absint($args['columns']) : $settings[Presta_Spot_Settings::COLUMNS];
         $show_image = array_key_exists('show_image', $args) ? (bool)$args['show_image'] : $settings[Presta_Spot_Settings::SHOW_IMAGE];
         $show_name = array_key_exists('show_name', $args) ? (bool)$args['show_name'] : $settings[Presta_Spot_Settings::SHOW_NAME];

@@ -88,7 +88,7 @@ $prestaspot_reset_button = function (string $target_name, string $default_value)
                         step="1"
                     />
                     <p class="description">
-                        <?php esc_html_e('Used whenever the block/shortcode does not specify its own product count.', 'prestaspot'); ?>
+                        <?php esc_html_e('Used when a shortcode does not specify its own product count. A newly inserted block starts with this value.', 'prestaspot'); ?>
                     </p>
                 </td>
             </tr>
@@ -349,7 +349,7 @@ $prestaspot_reset_button = function (string $target_name, string $default_value)
                         <?php echo $prestaspot_reset_button('prestaspot_show_stock_status', Presta_Spot_Settings::PRESTASPOT_SETTINGS_DEFAULTS[Presta_Spot_Settings::SHOW_STOCK_STATUS] ? '1' : '0'); ?>
                     </p>
                     <p class="description">
-                        <?php esc_html_e('Default visibility of product card elements. Can be overridden per block or shortcode. Stock status only shows for shops that actually track stock (PrestaShop\'s "Enable stock management" setting).', 'prestaspot'); ?>
+                        <?php esc_html_e('Default visibility of product card elements. Can be overridden per shortcode or block; a newly inserted block starts with these values. Stock status only shows for shops that actually track stock (PrestaShop\'s "Enable stock management" setting).', 'prestaspot'); ?>
                     </p>
                 </td>
             </tr>

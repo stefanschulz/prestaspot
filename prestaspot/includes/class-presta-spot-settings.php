@@ -75,6 +75,8 @@ class Presta_Spot_Settings
     public const SORT_PRICE_DESC = 'price_desc';
     public const SORT_DATE_ASC = 'date_asc';
     public const SORT_DATE_DESC = 'date_desc';
+    // PrestaShop's own order, even where a global sort is set ('' follows that one).
+    public const SORT_SHOP_DEFAULT = 'shop_default';
 
     const SORTS = array(
         self::SORT_DEFAULT,
@@ -84,6 +86,7 @@ class Presta_Spot_Settings
         self::SORT_PRICE_DESC,
         self::SORT_DATE_ASC,
         self::SORT_DATE_DESC,
+        self::SORT_SHOP_DEFAULT,
     );
 
     public const IMAGE_TYPE = 'image_type';

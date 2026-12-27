@@ -98,7 +98,7 @@ class Presta_Spot_Plugin
         Presta_Spot_Upgrade::maybe_run();
         $renderer = new Presta_Spot_Renderer($this->settings, $this->api);
         Presta_Spot_Shortcode::setup($renderer);
-        Presta_Spot_Block::setup($renderer, $this->api);
+        Presta_Spot_Block::setup($renderer, $this->api, $this->settings);
         Presta_Spot_Frontend::setup();
         Presta_Spot_Updater::setup();
     }

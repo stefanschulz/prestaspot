@@ -12,6 +12,8 @@ abstract class FakeShopTestCase extends IntegrationTestCase
 
     /** @var string[] requested resources, in order */
     protected array $requests = [];
+    /** @var string[] the full URLs of those requests */
+    protected array $urls = [];
     /** @var array<string, int|array|WP_Error> resource ('*' = all) => HTTP status or whole answer */
     protected array $failures = [];
     /** @var array<string, array> resource => rows */
@@ -43,6 +45,7 @@ abstract class FakeShopTestCase extends IntegrationTestCase
         preg_match('#/api/(\w+)#', $url, $match);
         $resource = $match[1] ?? '';
         $this->requests[] = $resource;
+        $this->urls[] = $url;
 
         if (($args['headers']['Authorization'] ?? '') !== 'Basic ' . base64_encode(self::KEY . ':')) {
             return self::response(401);
