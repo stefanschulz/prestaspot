@@ -57,6 +57,24 @@ test.describe('Gutenberg block', () => {
         await expect(page.getByRole('combobox', { name: 'Language' })).toBeVisible();
     });
 
+    test('a color without a fixed hex value is pointed out', async ({ page }) => {
+        await page.goto(`/wp-admin/post.php?post=${postId}&action=edit`);
+        await page.waitForFunction(() => !!(window as any).wp?.data);
+        await page.evaluate(() => {
+            const wp = (window as any).wp;
+            wp.data.dispatch('core/preferences').set('core/edit-post', 'welcomeGuide', false);
+            const [block] = wp.data.select('core/block-editor').getBlocks();
+            wp.data.dispatch('core/block-editor').updateBlockAttributes(block.clientId, {
+                saleBadgeColor: 'var(--theme-palette-color-1)',
+            });
+            wp.data.dispatch('core/block-editor').selectBlock(block.clientId);
+        });
+
+        await page.getByRole('button', { name: 'Sale Badge Color' }).click();
+
+        await expect(page.locator('.prestaspot-color-hint')).toBeVisible();
+    });
+
     test('the frontend renders the configured product', async ({ page }) => {
         await page.goto(`/?page_id=${postId}`);
 

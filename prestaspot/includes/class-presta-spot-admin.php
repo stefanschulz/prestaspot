@@ -85,7 +85,7 @@ class Presta_Spot_Admin
 
         $resolved = array();
         foreach ($colors as $entry) {
-            $hex = $this->resolve_hex_color($entry['color'] ?? '');
+            $hex = Presta_Spot_Settings::resolve_hex_color($entry['color'] ?? '');
             if ($hex) {
                 $entry['color'] = $hex;
                 $resolved[] = $entry;
@@ -93,19 +93,6 @@ class Presta_Spot_Admin
         }
 
         return $resolved;
-    }
-
-    private function resolve_hex_color(string $color): string
-    {
-        if (sanitize_hex_color($color)) {
-            return $color;
-        }
-
-        if (preg_match('/^var\(\s*--[\w-]+\s*,\s*(#[0-9a-fA-F]{3,8})\s*\)$/', $color, $matches)) {
-            return sanitize_hex_color($matches[1]) ?: '';
-        }
-
-        return '';
     }
 
     public function register_admin_menu(): void

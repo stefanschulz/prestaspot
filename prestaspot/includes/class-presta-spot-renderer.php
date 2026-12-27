@@ -71,10 +71,10 @@ class Presta_Spot_Renderer
             ? $args['link_style']
             : $settings[Presta_Spot_Settings::LINK_STYLE];
         $button_color = !empty($args['button_color'])
-            ? (sanitize_hex_color($args['button_color']) ?: $settings[Presta_Spot_Settings::BUTTON_COLOR])
+            ? (Presta_Spot_Settings::resolve_hex_color((string)$args['button_color']) ?: $settings[Presta_Spot_Settings::BUTTON_COLOR])
             : $settings[Presta_Spot_Settings::BUTTON_COLOR];
         $sale_badge_color = !empty($args['sale_badge_color'])
-            ? (sanitize_hex_color($args['sale_badge_color']) ?: $settings[Presta_Spot_Settings::SALE_BADGE_COLOR])
+            ? (Presta_Spot_Settings::resolve_hex_color((string)$args['sale_badge_color']) ?: $settings[Presta_Spot_Settings::SALE_BADGE_COLOR])
             : $settings[Presta_Spot_Settings::SALE_BADGE_COLOR];
 
         // Without the list a name filter can't be applied: show nothing rather than everything.

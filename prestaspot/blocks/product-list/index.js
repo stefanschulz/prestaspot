@@ -73,6 +73,16 @@
         );
     }
 
+    // Mirrors Presta_Spot_Settings::resolve_hex_color(); the server falls back to the default otherwise.
+    function renderColorHint( color ) {
+        const match = /^var\(\s*--[\w-]+\s*,\s*(#[0-9a-fA-F]+)\s*\)$/.exec( color || '' );
+        if ( ! color || /^#([0-9a-fA-F]{3}){1,2}$/.test( match ? match[1] : color ) ) {
+            return null;
+        }
+        return el( 'p', { className: 'components-base-control__help prestaspot-color-hint' },
+            __( 'This color has no fixed hex value, so the global default color is used.', 'prestaspot' ) );
+    }
+
     function renderViewModePicker( viewMode, radioGroupName, onChange ) {
         return el(
             'div',
@@ -370,7 +380,7 @@
                                 label: __( 'Background Color', 'prestaspot' ),
                             },
                         ],
-                    } ),
+                    }, renderColorHint( attributes.buttonColor ) ),
                     el( PanelColorSettings, {
                         title: __( 'Sale Badge Color', 'prestaspot' ),
                         initialOpen: false,
@@ -383,7 +393,7 @@
                                 label: __( 'Background Color', 'prestaspot' ),
                             },
                         ],
-                    } )
+                    }, renderColorHint( attributes.saleBadgeColor ) )
                 ),
                 el( ServerSideRender, {
                     block: 'prestaspot/product-list',

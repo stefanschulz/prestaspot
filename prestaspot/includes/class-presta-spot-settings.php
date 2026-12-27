@@ -201,6 +201,16 @@ class Presta_Spot_Settings
             : self::PRESTASPOT_SETTINGS_DEFAULTS[self::IMAGE_TYPE];
     }
 
+    // Themes such as Blocksy hand out palette colors as var(--name, #hex); '' if there is no fixed hex value.
+    public static function resolve_hex_color(string $color): string
+    {
+        if (preg_match('/^var\(\s*--[\w-]+\s*,\s*(#[0-9a-fA-F]+)\s*\)$/', $color, $matches)) {
+            $color = $matches[1];
+        }
+
+        return preg_match('/^#([0-9a-fA-F]{3}){1,2}$/', $color) ? $color : '';
+    }
+
     public static function sanitize_image_type_choice(string $input): string
     {
         return in_array($input, self::IMAGE_TYPES, true) || self::IMAGE_TYPE_CHOICE_CUSTOM === $input
