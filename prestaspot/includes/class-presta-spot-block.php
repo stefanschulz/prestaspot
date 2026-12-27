@@ -68,7 +68,8 @@ class Presta_Spot_Block
 
     public function render(array $attributes): string
     {
-        return $this->renderer->render(array(
+        // A dynamic block has to print alignment and custom class itself.
+        return sprintf('<div %1$s>%2$s</div>', get_block_wrapper_attributes(), $this->renderer->render(array(
             'product_count' => (int)($attributes['productCount'] ?? 0),
             'category_id' => (int)($attributes['categoryId'] ?? 0),
             'language_id' => (int)($attributes['languageId'] ?? 0),
@@ -87,6 +88,6 @@ class Presta_Spot_Block
             'link_style' => (string)($attributes['linkStyle'] ?? ''),
             'button_color' => (string)($attributes['buttonColor'] ?? ''),
             'sale_badge_color' => (string)($attributes['saleBadgeColor'] ?? ''),
-        ));
+        )));
     }
 }

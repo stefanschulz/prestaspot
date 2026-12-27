@@ -17,6 +17,20 @@ final class BlockOutputTest extends FakeShopTestCase
         $this->assertStringContainsString($expected, $shortcode);
     }
 
+    public function test_the_block_carries_alignment_and_custom_class(): void
+    {
+        $html = $this->block(['align' => 'full', 'className' => 'my-class']);
+
+        $this->assertMatchesRegularExpression('/^<div class="[^"]*\balignfull\b[^"]*"/', trim($html));
+        $this->assertMatchesRegularExpression('/^<div class="[^"]*\bmy-class\b[^"]*"/', trim($html));
+        $this->assertStringContainsString('wp-block-prestaspot-product-list', $html);
+    }
+
+    public function test_the_shortcode_has_no_wrapper(): void
+    {
+        $this->assertStringStartsWith('<div class="prestaspot-grid"', trim(do_shortcode('[prestaspot]')));
+    }
+
     private function block(array $attributes): string
     {
         return do_blocks('<!-- wp:prestaspot/product-list ' . serialize_block_attributes($attributes) . ' /-->');

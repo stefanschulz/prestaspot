@@ -75,6 +75,31 @@ test.describe('Gutenberg block', () => {
         await expect(page.locator('.prestaspot-color-hint')).toBeVisible();
     });
 
+    test('alignment and custom class apply once in the editor and reach the frontend', async ({ page }) => {
+        await page.goto(`/wp-admin/post.php?post=${postId}&action=edit`);
+        await page.waitForFunction(() => !!(window as any).wp?.data);
+        await page.evaluate(async () => {
+            const wp = (window as any).wp;
+            wp.data.dispatch('core/preferences').set('core/edit-post', 'welcomeGuide', false);
+            const [block] = wp.data.select('core/block-editor').getBlocks();
+            wp.data.dispatch('core/block-editor').updateBlockAttributes(block.clientId, {
+                align: 'full',
+                className: 'my-class',
+            });
+            await wp.data.dispatch('core/editor').savePost();
+        });
+
+        await page.reload(); // so that the preview is rendered with these attributes
+        const canvas = page.frameLocator('iframe[name="editor-canvas"]');
+        await expect(canvas.locator('.prestaspot-card')).toHaveCount(1, { timeout: 15000 });
+        await expect(canvas.locator('.my-class')).toHaveCount(1);
+
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await page.goto(`/?page_id=${postId}`);
+        const box = await page.locator('.wp-block-prestaspot-product-list.alignfull.my-class').boundingBox();
+        expect(box!.width).toBeGreaterThan(1100);
+    });
+
     test('the frontend renders the configured product', async ({ page }) => {
         await page.goto(`/?page_id=${postId}`);
 

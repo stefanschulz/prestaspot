@@ -223,6 +223,11 @@
                     } );
             }, [] );
 
+            // The editor wrapper already has these; the preview must not repeat them.
+            const previewAttributes = Object.assign( {}, attributes );
+            delete previewAttributes.align;
+            delete previewAttributes.className;
+
             return el(
                 'div',
                 blockProps,
@@ -397,7 +402,7 @@
                 ),
                 el( ServerSideRender, {
                     block: 'prestaspot/product-list',
-                    attributes: attributes,
+                    attributes: previewAttributes,
                 } )
             );
         },
