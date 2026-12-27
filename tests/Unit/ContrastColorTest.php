@@ -27,6 +27,10 @@ final class ContrastColorTest extends TestCase
             'dark navy gets white text' => ['#1a1a2e', '#ffffff'],
             'saturated red gets white text' => ['#ff0000', '#ffffff'],
             'saturated green gets black text' => ['#00ff00', '#000000'],
+            'short white reads like #ffffff' => ['#fff', '#000000'],
+            'short black reads like #000000' => ['#000', '#ffffff'],
+            'short yellow reads like #ffff00' => ['#ff0', '#000000'],
+            'short blue-grey reads like #aabbcc' => ['#abc', '#000000'],
         ];
     }
 
