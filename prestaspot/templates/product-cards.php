@@ -13,6 +13,7 @@
  * @var string $link_style 'link' (plain text link) or 'button'
  * @var string $button_color Hex color, only used when $link_style is 'button'
  * @var string $sale_badge_color Hex color for the sale ribbon/badge background
+ * @var bool $show_settings_hint Whether an empty list points to the settings (administrators only)
  */
 
 if (!defined('ABSPATH')) {
@@ -169,7 +170,10 @@ $prestaspot_container_style = $prestaspot_is_list ? '' : sprintf(
 <div class="<?php echo esc_attr($prestaspot_container_class); ?>"<?php echo $prestaspot_container_style; ?>>
     <?php if (empty($products)) : ?>
         <p class="prestaspot-empty">
-            <?php esc_html_e('No products to display. Check the PrestaSpot settings (shop URL and API key).', 'prestaspot'); ?>
+            <?php esc_html_e('No products to display.', 'prestaspot'); ?>
+            <?php if ($show_settings_hint) : ?>
+                <?php esc_html_e('Check the PrestaSpot settings (shop URL and API key).', 'prestaspot'); ?>
+            <?php endif; ?>
         </p>
     <?php elseif ($prestaspot_is_list) : ?>
         <?php foreach ($products as $product) : ?>

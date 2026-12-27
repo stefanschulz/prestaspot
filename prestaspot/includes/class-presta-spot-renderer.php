@@ -82,10 +82,27 @@ class Presta_Spot_Renderer
 
         // Without the list a name filter can't be applied: show nothing rather than everything.
         $products = null === $category_id ? array() : $this->api->get_products($product_count, $category_id, $on_sale, $sort, $language_id);
+        $show_settings_hint = empty($products) && $this->needs_settings_hint($settings);
 
         ob_start();
         include PRESTASPOT_PLUGIN_DIR . 'templates/product-cards.php';
         return ob_get_clean();
+    }
+
+    // Only for those who can act on it, and only if something actually is wrong.
+    private function needs_settings_hint(array $settings): bool
+    {
+        if (!current_user_can('manage_options')) {
+            return false;
+        }
+        $needed = '' === $settings[Presta_Spot_Settings::SHOP_URL]
+            || '' === $settings[Presta_Spot_Settings::API_KEY]
+            || array() !== $this->api->get_errors();
+        if ($needed && !defined('DONOTCACHEPAGE')) {
+            define('DONOTCACHEPAGE', true); // page caches must not serve the hint to visitors
+        }
+
+        return $needed;
     }
 
     /**
