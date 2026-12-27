@@ -102,7 +102,8 @@ class Presta_Spot_Api
             $currency = array('symbol' => '', 'precision' => 2);
         }
 
-        $managed = $this->is_stock_managed($shop_url, $api_key);
+        $configuration = $this->get_shop_configuration($shop_url, $api_key);
+        $managed = null === $configuration ? null : !empty($configuration['PS_STOCK_MANAGEMENT']);
         $quantities = $managed
             ? $this->get_stock_quantities($shop_url, $api_key, array_map(fn($product) => absint($product['id'] ?? 0), $raw_products))
             : array();
@@ -111,7 +112,32 @@ class Presta_Spot_Api
             $quantities = array();
         }
 
-        return array_map(fn($product) => $this->normalize_product($product, $shop_url, $image_type, $currency, $quantities), $raw_products);
+        $link = $this->product_link($shop_url, $api_key, $language_id, !empty($configuration['PS_REWRITING_SETTINGS']));
+
+        return array_map(fn($product) => $this->normalize_product($product, $shop_url, $image_type, $currency, $quantities, $link), $raw_products);
+    }
+
+    /**
+     * What goes before and after the product id in a link in the given language.
+     * With friendly URLs a shop with several languages only reads the path prefix
+     * (PrestaShop 9.1 ignores id_lang then), without them only id_lang.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function product_link(string $shop_url, string $api_key, int $language_id, bool $friendly_urls): array
+    {
+        $path = 'index.php';
+        $suffix = '';
+        if ($language_id > 0) {
+            $codes = array_column($this->get_shop_languages($shop_url, $api_key), 'iso_code', 'id');
+            if ($friendly_urls && count($codes) > 1 && !empty($codes[$language_id])) {
+                $path = $codes[$language_id] . '/';
+            } else {
+                $suffix = '&id_lang=' . $language_id;
+            }
+        }
+
+        return array(trailingslashit($shop_url) . $path . '?controller=product&id_product=', $suffix);
     }
 
     // public static for direct Unit-test coverage (see tests/Unit/ and .doc/TESTING.md).
@@ -139,7 +165,7 @@ class Presta_Spot_Api
         return $args;
     }
 
-    private function normalize_product(array $product, string $shop_url, string $image_type, array $currency, array $quantities): array
+    private function normalize_product(array $product, string $shop_url, string $image_type, array $currency, array $quantities, array $link): array
     {
         $id = absint($product['id'] ?? 0);
 
@@ -148,7 +174,7 @@ class Presta_Spot_Api
             'name' => wp_strip_all_tags(self::localized_value($product['name'] ?? '')),
             'description' => wp_strip_all_tags(self::localized_value($product['description_short'] ?? '')),
             'image_url' => self::build_image_url($shop_url, $product['id_default_image'] ?? '', $image_type),
-            'permalink' => trailingslashit($shop_url) . 'index.php?controller=product&id_product=' . $id,
+            'permalink' => $link[0] . $id . $link[1],
             'price' => isset($product['price']) ? self::format_price((float)$product['price'], $currency) : '',
             'on_sale' => !empty($product['on_sale']),
             // '' when the shop doesn't track stock, or this product's quantity couldn't be fetched.
@@ -530,20 +556,19 @@ class Presta_Spot_Api
     }
 
     /**
-     * Shop-wide "is stock even tracked" flag (PS_STOCK_MANAGEMENT) - a demo/import
-     * shop can have every product's quantity sitting at an unpopulated 0, so
-     * this is checked before treating quantity as meaningful. Null (unknown)
-     * shows no stock status either, since a false "out of stock" is worse
-     * than not showing the indicator at all.
+     * The shop settings that matter here, name => value. PS_STOCK_MANAGEMENT: a
+     * demo/import shop can have every quantity at an unpopulated 0, so that is
+     * checked before treating a quantity as meaningful. Null (unknown) shows no
+     * stock status, since a false "out of stock" is worse than none.
      */
-    private function is_stock_managed(string $shop_url, string $api_key): ?bool
+    private function get_shop_configuration(string $shop_url, string $api_key): ?array
     {
-        $rows = $this->get_reference_data('prestaspot_stock_managed_' . self::connection_id($shop_url, $api_key), $shop_url, $api_key, 'configurations', array(
+        $rows = $this->get_reference_data('prestaspot_configuration_' . self::connection_id($shop_url, $api_key), $shop_url, $api_key, 'configurations', array(
             'display' => '[name,value]',
-            'filter[name]' => 'PS_STOCK_MANAGEMENT',
+            'filter[name]' => '[PS_STOCK_MANAGEMENT|PS_REWRITING_SETTINGS]',
         ));
 
-        return null === $rows ? null : !empty($rows[0]['value']);
+        return null === $rows ? null : array_column($rows, 'value', 'name');
     }
 
     /**

@@ -42,6 +42,7 @@ test.describe('Shortcode frontend rendering', () => {
         await expect(page.locator('.prestaspot-card-title')).toContainText('Kolibri-bedrucktes T-Shirt');
         await expect(page.locator('.prestaspot-card-price')).toContainText('23.90');
         await expect(page.locator('.prestaspot-card-stock')).toContainText('In Stock');
+        await expect(page.locator('.prestaspot-card-title a')).toHaveAttribute('href', /\/de\/\?controller=product&id_product=1$/);
     });
 
     test('keeps the webservice key out of the public HTML and still loads the images', async ({ page }) => {

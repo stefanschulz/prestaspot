@@ -50,6 +50,37 @@ final class ShopLanguageTest extends FakeShopTestCase
         $this->assertSame(2, $this->requested_language());
     }
 
+    public function test_the_product_link_leads_to_the_language_of_the_card(): void
+    {
+        add_filter('locale', fn() => 'de_DE');
+        $this->assertSame('http://shop.test/index.php?controller=product&id_product=1&id_lang=2', $this->first_link());
+
+        // With friendly URLs PrestaShop 9.1 reads the path, not id_lang.
+        $this->data['configurations'][] = ['name' => 'PS_REWRITING_SETTINGS', 'value' => '1'];
+        $this->clear_cache();
+        $this->assertSame('http://shop.test/de/?controller=product&id_product=1', $this->first_link());
+    }
+
+    public function test_a_shop_with_one_language_gets_no_path_prefix(): void
+    {
+        unset($this->data['languages'][1]);
+        $this->data['configurations'][] = ['name' => 'PS_REWRITING_SETTINGS', 'value' => '1'];
+
+        $this->assertSame('http://shop.test/index.php?controller=product&id_product=1&id_lang=1', $this->first_link());
+    }
+
+    public function test_the_link_is_unchanged_without_a_determined_language(): void
+    {
+        $this->failures['languages'] = 401;
+
+        $this->assertSame('http://shop.test/index.php?controller=product&id_product=1', $this->first_link());
+    }
+
+    private function first_link(): string
+    {
+        return $this->api()->get_products(3)[0]['permalink'];
+    }
+
     private function requested_language(int $choice = 0): int
     {
         $this->urls = [];

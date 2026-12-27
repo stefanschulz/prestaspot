@@ -93,6 +93,17 @@ abstract class FakeShopTestCase extends IntegrationTestCase
         }
     }
 
+    /** Drops everything the plugin has cached or remembered. */
+    protected function clear_cache(): void
+    {
+        global $wpdb;
+
+        $names = $wpdb->get_col("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_prestaspot%'");
+        foreach ($names as $name) {
+            delete_transient(substr($name, strlen('_transient_')));
+        }
+    }
+
     /** How often a resource was requested since the list was last cleared. */
     protected function requested(string $resource): int
     {
