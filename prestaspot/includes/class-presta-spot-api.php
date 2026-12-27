@@ -134,9 +134,8 @@ class Presta_Spot_Api
     }
 
     /**
-     * What goes before and after the product id in a link in the given language.
-     * With friendly URLs a shop with several languages only reads the path prefix
-     * (PrestaShop 9.1 ignores id_lang then), without them only id_lang.
+     * What goes before and after the product id. With friendly URLs and several
+     * languages only the path prefix selects one (PrestaShop 9.1 ignores id_lang).
      *
      * @return array{0: string, 1: string}
      */
