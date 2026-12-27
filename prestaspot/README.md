@@ -6,7 +6,7 @@ Lightweight PrestaShop integration for WordPress. Displays content from a connec
 
 - WordPress 6.4+
 - PHP 8.0+
-- A PrestaShop store with the Webservice API enabled and an API key with read access to the `products`, `currencies`, `categories`, `configurations`, and `stock_availables` resources. Add `languages` too if your **shop** (not just your WordPress site) has more than one language configured - PrestaSpot uses that access to always scope requests to a specific shop language (which a shop with incomplete translation coverage on some products otherwise needs to avoid its product requests failing outright), to auto-detect the right one for Polylang/WPML, and to back the block/shortcode's manual language override.
+- A PrestaShop store with the Webservice API enabled and an API key with read access to the `products`, `currencies`, `categories`, `configurations`, and `stock_availables` resources. Add `languages` too if your **shop** (not just your WordPress site) has more than one language configured - PrestaSpot uses that access to always scope requests to a specific shop language (which a shop with incomplete translation coverage on some products otherwise needs to avoid its product requests failing outright), to auto-detect the right one for Polylang/WPML, and to back the block/shortcode's manual language override. Without `languages`, PrestaSpot keeps reporting that it cannot read them.
 
 ## Setup
 

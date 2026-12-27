@@ -66,7 +66,7 @@ $prestaspot_reset_button = function (string $target_name, string $default_value)
                     <p class="description">
                         <?php printf(
                             /* translators: %s: PrestaShop admin menu path */
-                            esc_html__('Generated under %s in your PrestaShop back office. The key needs read (GET) access to the "products" and "images" resources.', 'prestaspot'),
+                            esc_html__('Generated under %s in your PrestaShop back office. The key needs read (GET) access to "products", "currencies", "categories", "configurations" and "stock_availables", plus "languages" if your shop has more than one language. Without "languages", PrestaSpot keeps reporting that it cannot read them.', 'prestaspot'),
                             '<code>Advanced Parameters &rarr; Webservice</code>'
                         ); ?>
                     </p>
@@ -490,5 +490,5 @@ $prestaspot_reset_button = function (string $target_name, string $default_value)
     <p>
         <?php esc_html_e('Add the "PrestaShop Product List" block anywhere in the block editor, or use the shortcode:', 'prestaspot'); ?>
     </p>
-    <p><code>[prestaspot product_count="8" columns="4" category_id="0" category_name="" on_sale="no" sort="" view_mode="grid" layout="image_name_description" show_image="yes" show_name="yes" show_description="yes" show_price="yes" show_stock_status="yes" price_position="after_name" link_text="Shop now" link_style="button" button_color="#2271b1" sale_badge_color="#e63946"]</code></p>
+    <p><code>[prestaspot product_count="8" columns="4" category_id="0" category_name="" language_id="0" language="" on_sale="no" sort="" view_mode="grid" layout="image_name_description" show_image="yes" show_name="yes" show_description="yes" show_price="yes" show_stock_status="yes" price_position="after_name" link_text="Shop now" link_style="button" button_color="#2271b1" sale_badge_color="#e63946"]</code></p>
 </div>
