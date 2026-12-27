@@ -160,6 +160,7 @@
         if ( categoryId > 0 && knownIds.indexOf( categoryId ) === -1 ) {
             options.push( {
                 value: String( categoryId ),
+                /* translators: %s: category id */
                 label: sprintf( __( 'Category #%s (not in list)', 'prestaspot' ), categoryId ),
             } );
         }
@@ -187,6 +188,7 @@
         if ( languageId > 0 && knownIds.indexOf( languageId ) === -1 ) {
             options.push( {
                 value: String( languageId ),
+                /* translators: %s: language id */
                 label: sprintf( __( 'Language #%s (not in list)', 'prestaspot' ), languageId ),
             } );
         }

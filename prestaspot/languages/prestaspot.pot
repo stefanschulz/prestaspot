@@ -1,0 +1,513 @@
+# Copyright (C) 2026 Stefan Schulz
+# This file is distributed under the Apache License 2.0.
+msgid ""
+msgstr ""
+"Project-Id-Version: PrestaSpot 0.17.0\n"
+"Report-Msgid-Bugs-To: https://www.the-loom.de/extensions/prestaspot/\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-27T20:23:22+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: prestaspot\n"
+
+#. Plugin Name of the plugin
+#: prestaspot.php
+#: includes/class-presta-spot-admin.php:101
+#: includes/class-presta-spot-admin.php:102
+msgid "PrestaSpot"
+msgstr ""
+
+#. Description of the plugin
+#: prestaspot.php
+msgid "Displays content from a connected PrestaShop store (starting with products) as cards, via a Gutenberg block or a shortcode."
+msgstr ""
+
+#. Author of the plugin
+#: prestaspot.php
+msgid "Stefan Schulz"
+msgstr ""
+
+#. translators: %s: address the shop redirects to
+#: includes/class-presta-spot-api.php:565
+#, php-format
+msgid "the shop redirects to %s – please enter that address as the shop URL"
+msgstr ""
+
+#: includes/class-presta-spot-api.php:568
+msgid "the answer is not from the PrestaShop webservice – please check the shop URL"
+msgstr ""
+
+#. translators: 1: kind of data, e.g. "products", 2: what went wrong
+#: includes/class-presta-spot-api.php:604
+#, php-format
+msgid "PrestaSpot: unable to fetch %1$s – %2$s"
+msgstr ""
+
+#: includes/class-presta-spot-updater.php:70
+msgid "No checksum for this package. Please check for updates again."
+msgstr ""
+
+#: includes/class-presta-spot-updater.php:78
+msgid "The downloaded package does not match its checksum."
+msgstr ""
+
+#: templates/product-cards.php:36
+#: templates/product-cards.php:92
+msgid "Sale"
+msgstr ""
+
+#: templates/product-cards.php:76
+msgid "In Stock"
+msgstr ""
+
+#: templates/product-cards.php:76
+msgid "Out of Stock"
+msgstr ""
+
+#: templates/product-cards.php:95
+#: templates/settings-page.php:407
+#: blocks/product-list/index.js:370
+msgid "View in shop"
+msgstr ""
+
+#: templates/product-cards.php:173
+msgid "No products to display."
+msgstr ""
+
+#: templates/product-cards.php:175
+msgid "Check the PrestaSpot settings (shop URL and API key)."
+msgstr ""
+
+#: templates/settings-page.php:15
+msgid "Reset to default"
+msgstr ""
+
+#: templates/settings-page.php:25
+msgid "PrestaSpot Settings"
+msgstr ""
+
+#: templates/settings-page.php:28
+msgid "Connect PrestaSpot to your PrestaShop store's Webservice API to display products as cards via the block or shortcode."
+msgstr ""
+
+#: templates/settings-page.php:37
+msgid "Shop URL"
+msgstr ""
+
+#: templates/settings-page.php:49
+msgid "Root URL of your PrestaShop store, without a trailing slash."
+msgstr ""
+
+#: templates/settings-page.php:55
+msgid "Webservice API Key"
+msgstr ""
+
+#. translators: %s: PrestaShop admin menu path
+#: templates/settings-page.php:69
+#, php-format
+msgid "Generated under %s in your PrestaShop back office. The key needs read (GET) access to \"products\", \"currencies\", \"categories\", \"configurations\" and \"stock_availables\", plus \"languages\" if your shop has more than one language. Without \"languages\", PrestaSpot keeps reporting that it cannot read them."
+msgstr ""
+
+#: templates/settings-page.php:77
+msgid "Default Product Count"
+msgstr ""
+
+#: templates/settings-page.php:91
+msgid "Used when a shortcode does not specify its own product count. A newly inserted block starts with this value."
+msgstr ""
+
+#: templates/settings-page.php:97
+msgid "Default Columns"
+msgstr ""
+
+#: templates/settings-page.php:112
+#: blocks/product-list/index.js:262
+msgid "Only used in grid display mode."
+msgstr ""
+
+#: templates/settings-page.php:118
+msgid "Cache Duration"
+msgstr ""
+
+#: templates/settings-page.php:132
+msgid "Seconds the product list is cached for before PrestaSpot queries the shop again. Minimum: 60."
+msgstr ""
+
+#: templates/settings-page.php:138
+#: blocks/product-list/index.js:304
+msgid "Sort By"
+msgstr ""
+
+#: templates/settings-page.php:144
+msgid "Default"
+msgstr ""
+
+#: templates/settings-page.php:145
+msgid "Name (A-Z)"
+msgstr ""
+
+#: templates/settings-page.php:146
+msgid "Name (Z-A)"
+msgstr ""
+
+#: templates/settings-page.php:147
+#: blocks/product-list/index.js:43
+msgid "Price (Low to High)"
+msgstr ""
+
+#: templates/settings-page.php:148
+#: blocks/product-list/index.js:44
+msgid "Price (High to Low)"
+msgstr ""
+
+#: templates/settings-page.php:149
+#: blocks/product-list/index.js:45
+msgid "Newest First"
+msgstr ""
+
+#: templates/settings-page.php:150
+#: blocks/product-list/index.js:46
+msgid "Oldest First"
+msgstr ""
+
+#: templates/settings-page.php:161
+msgid "\"Default\" leaves the order up to PrestaShop (unspecified)."
+msgstr ""
+
+#: templates/settings-page.php:167
+msgid "Image Size"
+msgstr ""
+
+#: templates/settings-page.php:173
+msgid "Small (small_default, 98 px)"
+msgstr ""
+
+#: templates/settings-page.php:174
+msgid "Medium-small (home_default, 250 px)"
+msgstr ""
+
+#: templates/settings-page.php:175
+msgid "Medium (medium_default, 452 px)"
+msgstr ""
+
+#: templates/settings-page.php:176
+msgid "Large (large_default, 800 px)"
+msgstr ""
+
+#: templates/settings-page.php:177
+msgid "Custom image type"
+msgstr ""
+
+#: templates/settings-page.php:188
+msgid "Custom image type name"
+msgstr ""
+
+#: templates/settings-page.php:201
+msgid "Which product image size of your shop to show. The pixel sizes are the PrestaShop defaults and may differ in your shop. The custom name is only used when \"Custom image type\" is selected; it must match an image type that exists in your shop (Design > Image Settings), otherwise images will not load."
+msgstr ""
+
+#: templates/settings-page.php:207
+#: blocks/product-list/index.js:242
+msgid "Display Mode"
+msgstr ""
+
+#: templates/settings-page.php:213
+#: blocks/product-list/index.js:24
+msgid "Grid"
+msgstr ""
+
+#: templates/settings-page.php:214
+#: blocks/product-list/index.js:25
+msgid "List"
+msgstr ""
+
+#: templates/settings-page.php:238
+#: blocks/product-list/index.js:246
+msgid "Grid shows products as cards; list stacks them as rows with a smaller image."
+msgstr ""
+
+#: templates/settings-page.php:244
+#: blocks/product-list/index.js:314
+msgid "Card Layout"
+msgstr ""
+
+#: templates/settings-page.php:250
+#: blocks/product-list/index.js:18
+msgid "Image, Name, Description"
+msgstr ""
+
+#: templates/settings-page.php:251
+#: blocks/product-list/index.js:19
+msgid "Name, Image, Description"
+msgstr ""
+
+#: templates/settings-page.php:252
+#: blocks/product-list/index.js:20
+msgid "Name, Description, Image"
+msgstr ""
+
+#: templates/settings-page.php:274
+msgid "Order the visible card elements render in. The \"View in shop\" link always renders last."
+msgstr ""
+
+#: templates/settings-page.php:279
+msgid "Card Elements"
+msgstr ""
+
+#: templates/settings-page.php:291
+msgid "Show image"
+msgstr ""
+
+#: templates/settings-page.php:305
+msgid "Show name"
+msgstr ""
+
+#: templates/settings-page.php:319
+msgid "Show description"
+msgstr ""
+
+#: templates/settings-page.php:333
+msgid "Show price"
+msgstr ""
+
+#: templates/settings-page.php:347
+msgid "Show stock status"
+msgstr ""
+
+#: templates/settings-page.php:352
+msgid "Default visibility of product card elements. Can be overridden per shortcode or block; a newly inserted block starts with these values. Stock status only shows for shops that actually track stock (PrestaShop's \"Enable stock management\" setting)."
+msgstr ""
+
+#: templates/settings-page.php:358
+#: blocks/product-list/index.js:359
+msgid "Price Position"
+msgstr ""
+
+#: templates/settings-page.php:364
+#: blocks/product-list/index.js:34
+msgid "After Name"
+msgstr ""
+
+#: templates/settings-page.php:365
+#: blocks/product-list/index.js:35
+msgid "After Description"
+msgstr ""
+
+#: templates/settings-page.php:391
+msgid "Where the price renders relative to name/description. Only used when \"Show price\" is enabled."
+msgstr ""
+
+#: templates/settings-page.php:397
+msgid "Shop Link Text"
+msgstr ""
+
+#: templates/settings-page.php:410
+msgid "Leave empty to use the default label shown above as a placeholder."
+msgstr ""
+
+#: templates/settings-page.php:416
+msgid "Shop Link Style"
+msgstr ""
+
+#: templates/settings-page.php:422
+#: blocks/product-list/index.js:29
+msgid "Link"
+msgstr ""
+
+#: templates/settings-page.php:423
+#: blocks/product-list/index.js:30
+msgid "Button"
+msgstr ""
+
+#: templates/settings-page.php:450
+#: blocks/product-list/index.js:380
+msgid "Shop Link Button Color"
+msgstr ""
+
+#: templates/settings-page.php:461
+msgid "Only used when Shop Link Style is Button. Text color is picked automatically for contrast."
+msgstr ""
+
+#: templates/settings-page.php:467
+#: blocks/product-list/index.js:393
+msgid "Sale Badge Color"
+msgstr ""
+
+#: templates/settings-page.php:478
+msgid "Background of the \"Sale\" ribbon/badge shown on products flagged on sale. Text color is picked automatically for contrast."
+msgstr ""
+
+#: templates/settings-page.php:484
+msgid "Save Settings"
+msgstr ""
+
+#: templates/settings-page.php:489
+msgid "Usage"
+msgstr ""
+
+#: templates/settings-page.php:491
+msgid "Add the \"PrestaShop Product List\" block anywhere in the block editor, or use the shortcode:"
+msgstr ""
+
+#: blocks/product-list/index.js:39
+msgid "Global default"
+msgstr ""
+
+#: blocks/product-list/index.js:40
+msgid "PrestaShop order"
+msgstr ""
+
+#: blocks/product-list/index.js:41
+msgid "Name (A–Z)"
+msgstr ""
+
+#: blocks/product-list/index.js:42
+msgid "Name (Z–A)"
+msgstr ""
+
+#: blocks/product-list/index.js:84
+msgid "This color has no fixed hex value, so the global default color is used."
+msgstr ""
+
+#: blocks/product-list/index.js:155
+msgid "All Categories"
+msgstr ""
+
+#. translators: %s: category id
+#: blocks/product-list/index.js:164
+#, js-format
+msgid "Category #%s (not in list)"
+msgstr ""
+
+#: blocks/product-list/index.js:169
+msgid "Category"
+msgstr ""
+
+#: blocks/product-list/index.js:183
+msgid "Automatic (page language)"
+msgstr ""
+
+#. translators: %s: language id
+#: blocks/product-list/index.js:192
+#, js-format
+msgid "Language #%s (not in list)"
+msgstr ""
+
+#: blocks/product-list/index.js:197
+msgid "Language"
+msgstr ""
+
+#: blocks/product-list/index.js:200
+msgid "Overrides automatic Polylang/WPML page-language detection."
+msgstr ""
+
+#: blocks/product-list/index.js:250
+msgid "Product List Settings"
+msgstr ""
+
+#: blocks/product-list/index.js:252
+msgid "Number of Products"
+msgstr ""
+
+#: blocks/product-list/index.js:261
+msgid "Columns"
+msgstr ""
+
+#: blocks/product-list/index.js:275
+msgid "Category ID"
+msgstr ""
+
+#: blocks/product-list/index.js:278
+msgid "0 shows products regardless of category."
+msgstr ""
+
+#: blocks/product-list/index.js:288
+msgid "Language ID"
+msgstr ""
+
+#: blocks/product-list/index.js:291
+msgid "0 detects the page language automatically (Polylang/WPML)."
+msgstr ""
+
+#: blocks/product-list/index.js:297
+msgid "On Sale Only"
+msgstr ""
+
+#: blocks/product-list/index.js:318
+msgid "The \"View in shop\" link always renders last."
+msgstr ""
+
+#: blocks/product-list/index.js:322
+msgid "Product Elements"
+msgstr ""
+
+#: blocks/product-list/index.js:324
+msgid "Show Image"
+msgstr ""
+
+#: blocks/product-list/index.js:331
+msgid "Show Name"
+msgstr ""
+
+#: blocks/product-list/index.js:338
+msgid "Show Description"
+msgstr ""
+
+#: blocks/product-list/index.js:345
+msgid "Show Price"
+msgstr ""
+
+#: blocks/product-list/index.js:352
+msgid "Show Stock Status"
+msgstr ""
+
+#: blocks/product-list/index.js:354
+msgid "Only shown for shops that actually track stock."
+msgstr ""
+
+#: blocks/product-list/index.js:366
+msgid "Shop Link"
+msgstr ""
+
+#: blocks/product-list/index.js:368
+msgid "Label"
+msgstr ""
+
+#: blocks/product-list/index.js:388
+#: blocks/product-list/index.js:401
+msgid "Background Color"
+msgstr ""
+
+#: blocks/product-list/block.json
+msgctxt "block title"
+msgid "PrestaShop Product List"
+msgstr ""
+
+#: blocks/product-list/block.json
+msgctxt "block description"
+msgid "Display products from a connected PrestaShop store as cards."
+msgstr ""
+
+#: blocks/product-list/block.json
+msgctxt "block keyword"
+msgid "prestashop"
+msgstr ""
+
+#: blocks/product-list/block.json
+msgctxt "block keyword"
+msgid "products"
+msgstr ""
+
+#: blocks/product-list/block.json
+msgctxt "block keyword"
+msgid "shop"
+msgstr ""
+
+#: blocks/product-list/block.json
+msgctxt "block keyword"
+msgid "cards"
+msgstr ""

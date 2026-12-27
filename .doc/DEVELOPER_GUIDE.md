@@ -155,6 +155,7 @@ The WordPress PHPUnit library lives in the container's writable layer (not a vol
 
 ```bash
 composer test               # Unit - fast, no Docker needed
+composer lint               # security, SQL and translation checks (phpcs.xml.dist), no formatting rules
 bash .docker/test.sh         # Integration - needs the full dev stack up (wordpress + prestashop)
 npx playwright test          # E2E - needs the full dev stack up, reachable at http://prestaspot.localhost
 ```
@@ -189,6 +190,18 @@ Using `show_image` as the reference (a boolean); swap the sentinel logic describ
 8. **`blocks/product-list/index.js`** - add the corresponding control (`ToggleControl`, `RangeControl`, etc.) in the relevant `PanelBody`.
 9. **`includes/class-presta-spot-block.php`** - map the camelCase block attribute to the snake_case renderer arg in `render()`.
 10. Bump the version in `prestaspot.php`, `blocks/product-list/block.json`, and `blocks/product-list/index.asset.php` (all three, kept in sync).
+
+---
+
+## Translations
+
+`prestaspot/languages/prestaspot.pot` is the template for translations; regenerate it after changing a text and after a version bump (needs network access for the `block.json` texts):
+
+```bash
+MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd)/prestaspot:/plugin" wordpress:cli-php8.4 \
+    wp i18n make-pot /plugin /plugin/languages/prestaspot.pot --slug=prestaspot \
+    --headers='{"Report-Msgid-Bugs-To":"https://www.the-loom.de/extensions/prestaspot/"}'
+```
 
 ---
 

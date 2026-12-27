@@ -561,6 +561,7 @@ class Presta_Spot_Api
         $http = $response['http_response'] ?? null;
         $target = $http instanceof WP_HTTP_Requests_Response ? self::origin((string)$http->get_response_object()->url) : '';
         if ('' !== $target && $target !== self::origin($shop_url)) {
+            /* translators: %s: address the shop redirects to */
             return sprintf(__('the shop redirects to %s – please enter that address as the shop URL', 'prestaspot'), $target);
         }
 
@@ -599,6 +600,7 @@ class Presta_Spot_Api
     // Kept until the resource is fetched successfully; a week covers a site without visitors.
     private function report_error(string $resource, string $connection, string $message): void
     {
+        /* translators: 1: kind of data, e.g. "products", 2: what went wrong */
         set_transient(self::error_key($resource, $connection), sprintf(__('PrestaSpot: unable to fetch %1$s – %2$s', 'prestaspot'), $resource, $message), WEEK_IN_SECONDS);
         error_log('[PrestaSpot] API error fetching ' . $resource . ': ' . $message);
     }
