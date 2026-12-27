@@ -135,22 +135,26 @@ $prestaspot_visible_elements = array_values(array_filter($element_order, functio
 
 // List mode: group consecutive non-image elements into one stacked text
 // column, instead of every element being its own row column.
-$prestaspot_list_groups = array();
-$prestaspot_text_buffer = array();
-foreach ($prestaspot_visible_elements as $prestaspot_element) {
-    if ('image' === $prestaspot_element) {
-        if (!empty($prestaspot_text_buffer)) {
-            $prestaspot_list_groups[] = array('type' => 'text', 'elements' => $prestaspot_text_buffer);
-            $prestaspot_text_buffer = array();
+// Built per product: without an image there is nothing to split the text column.
+$prestaspot_group_elements = function (bool $has_image) use ($prestaspot_visible_elements): array {
+    $groups = array();
+    $text_buffer = array();
+    foreach ($prestaspot_visible_elements as $element) {
+        if ('image' !== $element) {
+            $text_buffer[] = $element;
+        } elseif ($has_image) {
+            if (!empty($text_buffer)) {
+                $groups[] = array('type' => 'text', 'elements' => $text_buffer);
+                $text_buffer = array();
+            }
+            $groups[] = array('type' => 'image');
         }
-        $prestaspot_list_groups[] = array('type' => 'image');
-    } else {
-        $prestaspot_text_buffer[] = $prestaspot_element;
     }
-}
-if (!empty($prestaspot_text_buffer)) {
-    $prestaspot_list_groups[] = array('type' => 'text', 'elements' => $prestaspot_text_buffer);
-}
+    if (!empty($text_buffer)) {
+        $groups[] = array('type' => 'text', 'elements' => $text_buffer);
+    }
+    return $groups;
+};
 
 $prestaspot_is_list = 'list' === $view_mode;
 $prestaspot_container_class = $prestaspot_is_list ? 'prestaspot-list' : 'prestaspot-grid';
@@ -171,7 +175,7 @@ $prestaspot_container_style = $prestaspot_is_list ? '' : sprintf(
         <?php foreach ($products as $product) : ?>
             <div class="<?php echo esc_attr($prestaspot_item_class); ?>">
                 <?php echo $prestaspot_render_badge($product); ?>
-                <?php foreach ($prestaspot_list_groups as $prestaspot_group) : ?>
+                <?php foreach ($prestaspot_group_elements(!empty($product['image_url'])) as $prestaspot_group) : ?>
                     <?php if ('image' === $prestaspot_group['type']) : ?>
                         <?php echo $prestaspot_render_element('image', $product); ?>
                     <?php else : ?>
