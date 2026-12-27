@@ -18,6 +18,10 @@ Lightweight PrestaShop integration for WordPress. Displays content from a connec
 
 New versions are offered on the WordPress Plugins screen and come from www.the-loom.de. Versions up to 0.16.4 have to be updated by hand once.
 
+## Removing the plugin
+
+Deactivating keeps everything. Deleting the plugin removes its settings, the API key included, and its cached data, on multisite for every site.
+
 ## Usage
 
 ### Block

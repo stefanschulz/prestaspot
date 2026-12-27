@@ -36,6 +36,7 @@ prestaspot/
 │   └── js/
 │       ├── settings-page.js                 # Per-field reset button behavior (settings page only)
 │       └── settings-color-picker.js         # Mounts wp.components.ColorPalette over the color fields (settings page only)
+├── uninstall.php                            # On "Delete": removes all prestaspot_* options and transients, per site
 ├── LICENSE                                  # Apache License 2.0
 └── build.xml / build-package.php            # Phing target that zips prestaspot/ into prestaspot-<version>.zip (repo root, not inside the plugin folder)
 ```
