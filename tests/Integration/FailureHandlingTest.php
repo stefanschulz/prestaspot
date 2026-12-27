@@ -97,6 +97,50 @@ final class FailureHandlingTest extends FakeShopTestCase
         $this->assertCount(2, $this->api()->get_products(3));
     }
 
+    public function test_a_redirect_to_a_web_page_is_reported_with_its_target(): void
+    {
+        $final = new \WpOrg\Requests\Response();
+        $final->url = 'http://www.shop.test/?url=products';
+        $answer = self::response(200, '<!DOCTYPE html><title>Home</title>');
+        $answer['http_response'] = new WP_HTTP_Requests_Response($final);
+        $this->failures['*'] = $answer;
+
+        $this->assertSame([], $this->api()->get_products(3));
+        $this->assertStringContainsString('redirects to http://www.shop.test', $this->notice());
+    }
+
+    public function test_a_web_page_instead_of_the_webservice_is_reported_and_logged(): void
+    {
+        $this->failures['*'] = self::response(200, '<!DOCTYPE html><title>Blog</title>');
+        $log = (string)tempnam(sys_get_temp_dir(), 'log');
+        $previous = ini_set('error_log', $log);
+
+        $products = $this->api()->get_products(3);
+        ini_set('error_log', (string)$previous);
+
+        $this->assertSame([], $products);
+        $this->assertStringContainsString('check the shop URL', $this->notice());
+        $this->assertStringContainsString('[PrestaSpot]', (string)file_get_contents($log));
+    }
+
+    public function test_an_empty_result_is_not_an_error(): void
+    {
+        $this->assertSame([], $this->api()->get_products(3, 99));
+        $this->requests = [];
+        $this->api()->get_products(3, 99);
+
+        $this->assertSame('', $this->notice());
+        $this->assertSame([], $this->requests); // cached like any other answer
+    }
+
+    private function notice(): string
+    {
+        wp_set_current_user(1); // notices are for administrators only
+        ob_start();
+        (new Presta_Spot_Admin(new Presta_Spot_Settings()))->show_api_error_notice();
+        return trim(wp_strip_all_tags((string)ob_get_clean()));
+    }
+
     private function render(array $args): string
     {
         $renderer = new Presta_Spot_Renderer(new Presta_Spot_Settings(), $this->api());

@@ -389,8 +389,37 @@ class Presta_Spot_Api
         }
 
         $body = json_decode(wp_remote_retrieve_body($response), true);
+        // The webservice answers an empty list with "[]", anything else under the resource's name.
+        if (array() !== $body && !is_array($body[$resource] ?? null)) {
+            $this->retry_in = self::RETRY_SECONDS;
+            set_transient($failed_key, $this->retry_in, $this->retry_in);
+            $this->report_error($resource, self::describe_wrong_answer($shop_url, $response));
+            return null;
+        }
 
         return $body[$resource] ?? array();
+    }
+
+    // Names a redirect target, which is usually the address the shop wants.
+    private static function describe_wrong_answer(string $shop_url, array $response): string
+    {
+        $http = $response['http_response'] ?? null;
+        $target = $http instanceof WP_HTTP_Requests_Response ? self::origin((string)$http->get_response_object()->url) : '';
+        if ('' !== $target && $target !== self::origin($shop_url)) {
+            return sprintf(__('the shop redirects to %s – please enter that address as the shop URL', 'prestaspot'), $target);
+        }
+
+        return __('the answer is not from the PrestaShop webservice – please check the shop URL', 'prestaspot');
+    }
+
+    private static function origin(string $url): string
+    {
+        $parts = wp_parse_url($url);
+        if (empty($parts['scheme']) || empty($parts['host'])) {
+            return '';
+        }
+
+        return $parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '');
     }
 
     private function report_error(string $resource, string $message): void
