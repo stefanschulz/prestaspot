@@ -269,6 +269,15 @@ class Presta_Spot_Api
         return $args;
     }
 
+    // Stripping tags alone would glue paragraphs and list items together.
+    private static function plain_text(string $html): string
+    {
+        $spaced = preg_replace('#</(p|li|div|h[1-6])>|<br\b[^>]*>#i', '$0 ', $html);
+
+        // Not \s: non-breaking spaces stay as they are.
+        return trim((string)preg_replace('/[ \t\r\n]+/', ' ', wp_strip_all_tags((string)$spaced)));
+    }
+
     private function normalize_product(array $product, string $shop_url, string $image_type, array $currency, array $quantities, array $link): array
     {
         $id = absint($product['id'] ?? 0);
@@ -276,7 +285,7 @@ class Presta_Spot_Api
         return array(
             'id' => $id,
             'name' => wp_strip_all_tags(self::localized_value($product['name'] ?? '')),
-            'description' => wp_strip_all_tags(self::localized_value($product['description_short'] ?? '')),
+            'description' => self::plain_text(self::localized_value($product['description_short'] ?? '')),
             'image_url' => self::build_image_url($shop_url, $product['id_default_image'] ?? '', $image_type),
             'permalink' => $link[0] . $id . $link[1],
             'price' => isset($product['price']) ? self::format_price((float)$product['price'], $currency) : '',

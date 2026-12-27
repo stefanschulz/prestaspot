@@ -16,4 +16,15 @@ final class CardOutputTest extends FakeShopTestCase
         $this->assertSame(2, substr_count($items[0], 'class="prestaspot-list-item-text"'));
         $this->assertSame(1, substr_count($items[1], 'class="prestaspot-list-item-text"'));
     }
+
+    public function test_paragraphs_and_lists_in_a_description_stay_apart(): void
+    {
+        $this->data['products'][0]['description_short'] = "<p>Erster Satz.</p><p>Zweiter Satz.</p>\r\n<ul><li>Rot</li><li>Blau</li></ul>";
+        $this->data['products'][1]['description_short'] = '<h3>Maße</h3><div>10 cm<br>20 cm<br />30 cm</div><p><strong>Fett</strong>druck</p>';
+
+        $products = $this->api()->get_products(3);
+
+        $this->assertSame('Erster Satz. Zweiter Satz. Rot Blau', $products[0]['description']);
+        $this->assertSame('Maße 10 cm 20 cm 30 cm Fettdruck', $products[1]['description']);
+    }
 }
