@@ -307,10 +307,13 @@ class Presta_Spot_Admin
         if (!current_user_can('manage_options')) {
             return;
         }
-        $notice = get_transient('prestaspot_api_error');
-        if ($notice) {
-            echo '<div class="notice notice-error is-dismissible"><p>' . esc_html($notice) . '</p></div>';
-            delete_transient('prestaspot_api_error');
+        $errors = (new Presta_Spot_Api($this->settings))->get_errors();
+        if ($errors) {
+            echo '<div class="notice notice-error is-dismissible">';
+            foreach ($errors as $error) {
+                echo '<p>' . esc_html($error) . '</p>';
+            }
+            echo '</div>';
         }
     }
 

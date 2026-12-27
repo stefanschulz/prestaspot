@@ -18,6 +18,7 @@ class Presta_Spot_Api
     // How long a failed request is not repeated; longer where only a settings change helps.
     private const RETRY_SECONDS = MINUTE_IN_SECONDS;
     private const RETRY_SECONDS_DENIED = 5 * MINUTE_IN_SECONDS;
+    private const RESOURCES = array('products', 'stock_availables', 'languages', 'currencies', 'configurations', 'categories');
 
     private Presta_Spot_Settings $settings;
     // Seconds until the request that last returned null may be repeated.
@@ -376,7 +377,7 @@ class Presta_Spot_Api
         if (is_wp_error($response)) {
             $this->retry_in = self::RETRY_SECONDS;
             set_transient($unreachable_key, $this->retry_in, $this->retry_in);
-            $this->report_error($resource, $response->get_error_message());
+            $this->report_error($resource, $connection, $response->get_error_message());
             return null;
         }
 
@@ -384,7 +385,7 @@ class Presta_Spot_Api
         if (200 !== $code) {
             $this->retry_in = in_array($code, array(401, 403), true) ? self::RETRY_SECONDS_DENIED : self::RETRY_SECONDS;
             set_transient($failed_key, $this->retry_in, $this->retry_in);
-            $this->report_error($resource, 'HTTP ' . $code);
+            $this->report_error($resource, $connection, 'HTTP ' . $code);
             return null;
         }
 
@@ -393,9 +394,11 @@ class Presta_Spot_Api
         if (array() !== $body && !is_array($body[$resource] ?? null)) {
             $this->retry_in = self::RETRY_SECONDS;
             set_transient($failed_key, $this->retry_in, $this->retry_in);
-            $this->report_error($resource, self::describe_wrong_answer($shop_url, $response));
+            $this->report_error($resource, $connection, self::describe_wrong_answer($shop_url, $response));
             return null;
         }
+
+        delete_transient(self::error_key($resource, $connection));
 
         return $body[$resource] ?? array();
     }
@@ -422,9 +425,29 @@ class Presta_Spot_Api
         return $parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '');
     }
 
-    private function report_error(string $resource, string $message): void
+    /**
+     * What currently can't be fetched with the configured shop and key.
+     *
+     * @return string[] one message per failing resource
+     */
+    public function get_errors(): array
     {
-        set_transient('prestaspot_api_error', sprintf(__('PrestaSpot: unable to fetch %1$s – %2$s', 'prestaspot'), $resource, $message), 5 * MINUTE_IN_SECONDS);
+        $settings = $this->settings->get_all();
+        $connection = self::connection_id($settings[Presta_Spot_Settings::SHOP_URL], $settings[Presta_Spot_Settings::API_KEY]);
+        $messages = array_map(fn($resource) => get_transient(self::error_key($resource, $connection)), self::RESOURCES);
+
+        return array_values(array_filter($messages));
+    }
+
+    private static function error_key(string $resource, string $connection): string
+    {
+        return 'prestaspot_api_error_' . $resource . '_' . $connection;
+    }
+
+    // Kept until the resource is fetched successfully; a week covers a site without visitors.
+    private function report_error(string $resource, string $connection, string $message): void
+    {
+        set_transient(self::error_key($resource, $connection), sprintf(__('PrestaSpot: unable to fetch %1$s – %2$s', 'prestaspot'), $resource, $message), WEEK_IN_SECONDS);
         error_log('[PrestaSpot] API error fetching ' . $resource . ': ' . $message);
     }
 

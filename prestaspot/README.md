@@ -54,7 +54,9 @@ Text you type directly into a block or shortcode (e.g. a custom shop link label)
 
 ## Error handling
 
-If any request to the PrestaShop Webservice fails (e.g., invalid URL, missing/incorrect API key, network issues), PrestaSpot stores a short‑lived transient and shows a dismissible admin notice in the WordPress dashboard (visible only to administrators). The notice disappears after dismissal or on the next successful page load.
+If a request to the PrestaShop Webservice fails (products, stock, languages, currencies, configurations or categories - e.g. wrong shop URL, missing permission, network issues), PrestaSpot logs it and shows a notice in the WordPress dashboard (administrators only), one line per kind of data. The notice can be closed for the current screen and stays until that data has been fetched successfully again.
+
+Meanwhile the last data that was fetched successfully keeps being shown, and the failed request is not repeated for a minute (five minutes if the shop rejects the key). Corrected shop URL or API key take effect on the next page view.
 
 ## License
 

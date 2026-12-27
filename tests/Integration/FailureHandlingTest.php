@@ -133,6 +133,46 @@ final class FailureHandlingTest extends FakeShopTestCase
         $this->assertSame([], $this->requests); // cached like any other answer
     }
 
+    public function test_a_notice_stays_until_that_data_can_be_fetched_again(): void
+    {
+        $this->failures['currencies'] = 503;
+        $this->api()->get_products(3);
+        $this->assertStringContainsString('unable to fetch currencies', $this->notice());
+        $this->assertStringContainsString('unable to fetch currencies', $this->notice()); // shown, not used up
+
+        $this->failures = [];
+        $this->pass_time(61);
+        $this->api()->get_products(3);
+
+        $this->assertSame('', $this->notice());
+    }
+
+    public function test_one_error_does_not_hide_another(): void
+    {
+        $this->failures = ['languages' => 401, 'currencies' => 503];
+        $this->api()->get_products(3);
+
+        $notice = $this->notice();
+        $this->assertStringContainsString('unable to fetch languages', $notice);
+        $this->assertStringContainsString('unable to fetch currencies', $notice);
+    }
+
+    public function test_every_kind_of_data_reports_its_failure(): void
+    {
+        global $wpdb;
+
+        foreach (['products', 'stock_availables', 'languages', 'currencies', 'configurations', 'categories'] as $resource) {
+            foreach ($wpdb->get_col("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_prestaspot%'") as $name) {
+                delete_transient(substr($name, strlen('_transient_')));
+            }
+            $this->failures = [$resource => 503];
+            $this->api()->get_products(3);
+            $this->api()->get_categories();
+
+            $this->assertStringContainsString("unable to fetch $resource", $this->notice());
+        }
+    }
+
     private function notice(): string
     {
         wp_set_current_user(1); // notices are for administrators only
