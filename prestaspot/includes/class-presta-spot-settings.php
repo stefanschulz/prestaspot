@@ -214,7 +214,7 @@ class Presta_Spot_Settings
         return preg_match('/^#([0-9a-fA-F]{3}){1,2}$/', $color) ? $color : '';
     }
 
-    public static function sanitize_image_type_choice(string $input): string
+    public static function sanitize_image_type_choice(mixed $input): string
     {
         return in_array($input, self::IMAGE_TYPES, true) || self::IMAGE_TYPE_CHOICE_CUSTOM === $input
             ? $input
@@ -223,9 +223,9 @@ class Presta_Spot_Settings
 
     // The name ends up in a URL path, so only PrestaShop's own image-type
     // characters pass; anything else becomes '' (no custom type).
-    public static function sanitize_image_type_name(string $input): string
+    public static function sanitize_image_type_name(mixed $input): string
     {
-        $name = trim($input);
+        $name = is_string($input) ? trim($input) : '';
         return 1 === preg_match('/^[A-Za-z0-9_-]+$/', $name) ? $name : '';
     }
 
