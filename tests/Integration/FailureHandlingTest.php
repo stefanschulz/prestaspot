@@ -38,4 +38,68 @@ final class FailureHandlingTest extends FakeShopTestCase
         $this->api()->get_products(3);
         $this->assertSame(2, $this->requested('languages'));
     }
+
+    public function test_an_outage_is_not_remembered_as_shop_data(): void
+    {
+        $this->failures['*'] = 503;
+        $during = $this->render(['category_name' => 'Men']);
+        $this->failures = [];
+        $this->pass_time(61);
+        $after = $this->render(['category_name' => 'Men']);
+
+        $this->assertStringNotContainsString('prestaspot-card-title', $during);
+        $this->assertStringContainsString('Shirt', $after);
+        $this->assertStringNotContainsString('Mug', $after);
+        $this->assertStringContainsString('23.90 €', $after);
+        $this->assertStringContainsString('In Stock', $after);
+    }
+
+    public function test_an_unavailable_category_list_does_not_drop_the_name_filter(): void
+    {
+        $this->failures['categories'] = 503;
+
+        $html = $this->render(['category_name' => 'Men']);
+
+        $this->assertStringNotContainsString('prestaspot-card-title', $html);
+        $this->assertSame(0, $this->requested('products'));
+    }
+
+    public function test_currency_and_stock_return_a_minute_after_their_lookups_failed(): void
+    {
+        $this->failures = ['currencies' => 503, 'configurations' => 503];
+        $during = $this->api()->get_products(3);
+        $this->failures = [];
+        $this->pass_time(61);
+        $after = $this->api()->get_products(3);
+
+        $this->assertSame('23.90', $during[0]['price']);
+        $this->assertSame('23.90 €', $after[0]['price']);
+        $this->assertSame('in_stock', $after[0]['stock_status']);
+    }
+
+    public function test_expired_products_stay_visible_while_the_shop_fails(): void
+    {
+        $this->api()->get_products(3);
+        $this->pass_time(901); // past the default cache duration
+        $this->failures['*'] = 503;
+
+        $this->assertCount(2, $this->api()->get_products(3));
+    }
+
+    public function test_a_corrected_api_key_works_on_the_next_call(): void
+    {
+        $this->failures['languages'] = 401; // language id 0 whatever the key is
+        update_option('prestaspot_api_key', 'WRONGKEY000000000000000000000001');
+        $this->assertSame([], $this->api()->get_products(3));
+
+        update_option('prestaspot_api_key', self::KEY);
+
+        $this->assertCount(2, $this->api()->get_products(3));
+    }
+
+    private function render(array $args): string
+    {
+        $renderer = new Presta_Spot_Renderer(new Presta_Spot_Settings(), $this->api());
+        return $renderer->render($args);
+    }
 }

@@ -20,6 +20,8 @@ class Presta_Spot_Api
     private const RETRY_SECONDS_DENIED = 5 * MINUTE_IN_SECONDS;
 
     private Presta_Spot_Settings $settings;
+    // Seconds until the request that last returned null may be repeated.
+    private int $retry_in = 0;
 
     public function __construct(Presta_Spot_Settings $settings)
     {
@@ -50,20 +52,33 @@ class Presta_Spot_Api
             }
         }
         $image_type = $this->settings->get_image_type();
-        $cache_key = 'prestaspot_products_v2_' . md5($shop_url . '|' . $limit . '|' . $category_id . '|' . $language_id . '|' . ($on_sale ? '1' : '0') . '|' . $sort . '|' . $image_type);
+        $cache_key = 'prestaspot_products_v2_' . md5(self::connection_id($shop_url, $api_key) . '|' . $limit . '|' . $category_id . '|' . $language_id . '|' . ($on_sale ? '1' : '0') . '|' . $sort . '|' . $image_type);
         $cached = get_transient($cache_key);
         if ($cached !== false) {
             return $cached;
         }
 
-        $products = $this->fetch_products($shop_url, $api_key, $limit, $category_id, $language_id, $on_sale, $sort, $image_type);
+        $retry_in = 0;
+        $products = $this->fetch_products($shop_url, $api_key, $limit, $category_id, $language_id, $on_sale, $sort, $image_type, $retry_in);
+        if (null === $products) {
+            $last = get_transient($cache_key . '_last');
+            return is_array($last) ? $last : array();
+        }
 
-        set_transient($cache_key, $products, $settings[Presta_Spot_Settings::CACHE_DURATION]);
+        $ttl = $settings[Presta_Spot_Settings::CACHE_DURATION];
+        if ($retry_in > 0) {
+            // Currency or stock is missing: keep the list only until that may be asked again.
+            set_transient($cache_key, $products, min($ttl, $retry_in));
+        } else {
+            set_transient($cache_key, $products, $ttl);
+            set_transient($cache_key . '_last', $products, max($ttl, DAY_IN_SECONDS));
+        }
 
         return $products;
     }
 
-    private function fetch_products(string $shop_url, string $api_key, int $limit, int $category_id, int $language_id, bool $on_sale, string $sort, string $image_type): array
+    // Null if the products can't be fetched; $retry_in is set if only a part of their data is missing.
+    private function fetch_products(string $shop_url, string $api_key, int $limit, int $category_id, int $language_id, bool $on_sale, string $sort, string $image_type, int &$retry_in): ?array
     {
         $args = array(
             // "price" is tax-excluded - the tax-aware computed-price mechanism only works per-product, not on this list endpoint.
@@ -88,12 +103,23 @@ class Presta_Spot_Api
 
         $raw_products = $this->request($shop_url, $api_key, 'products', $args);
         if (null === $raw_products) {
-            return array();
+            return null;
         }
+
         $currency = $this->get_shop_currency($shop_url, $api_key);
-        $quantities = $this->is_stock_managed($shop_url, $api_key)
+        if (null === $currency) {
+            $retry_in = $this->retry_in;
+            $currency = array('symbol' => '', 'precision' => 2);
+        }
+
+        $managed = $this->is_stock_managed($shop_url, $api_key);
+        $quantities = $managed
             ? $this->get_stock_quantities($shop_url, $api_key, array_map(fn($product) => absint($product['id'] ?? 0), $raw_products))
             : array();
+        if (null === $managed || null === $quantities) {
+            $retry_in = $retry_in > 0 ? min($retry_in, $this->retry_in) : $this->retry_in;
+            $quantities = array();
+        }
 
         return array_map(fn($product) => $this->normalize_product($product, $shop_url, $image_type, $currency, $quantities), $raw_products);
     }
@@ -148,9 +174,9 @@ class Presta_Spot_Api
      * a plain product's own stock, or the sum across all its combinations.
      *
      * @param int[] $product_ids
-     * @return array<int, int> id_product => quantity
+     * @return array<int, int>|null id_product => quantity
      */
-    private function get_stock_quantities(string $shop_url, string $api_key, array $product_ids): array
+    private function get_stock_quantities(string $shop_url, string $api_key, array $product_ids): ?array
     {
         $product_ids = array_values(array_unique(array_filter($product_ids)));
         if (empty($product_ids)) {
@@ -162,9 +188,12 @@ class Presta_Spot_Api
             'filter[id_product]' => '[' . implode('|', $product_ids) . ']',
             'filter[id_product_attribute]' => '0',
         ));
+        if (null === $rows) {
+            return null;
+        }
 
         $quantities = array();
-        foreach ($rows ?? array() as $stock) {
+        foreach ($rows as $stock) {
             $quantities[absint($stock['id_product'] ?? 0)] = (int)($stock['quantity'] ?? 0);
         }
 
@@ -333,7 +362,9 @@ class Presta_Spot_Api
         // An unreachable shop blocks everything, an HTTP error only the request that got it.
         $unreachable_key = 'prestaspot_down_' . $connection;
         $failed_key = 'prestaspot_failed_' . md5($connection . $url);
-        if (false !== get_transient($unreachable_key) || false !== get_transient($failed_key)) {
+        $blocked = get_transient($unreachable_key) ?: get_transient($failed_key);
+        if (false !== $blocked) {
+            $this->retry_in = (int)$blocked;
             return null;
         }
 
@@ -343,14 +374,16 @@ class Presta_Spot_Api
         ));
 
         if (is_wp_error($response)) {
-            set_transient($unreachable_key, 1, self::RETRY_SECONDS);
+            $this->retry_in = self::RETRY_SECONDS;
+            set_transient($unreachable_key, $this->retry_in, $this->retry_in);
             $this->report_error($resource, $response->get_error_message());
             return null;
         }
 
         $code = (int)wp_remote_retrieve_response_code($response);
         if (200 !== $code) {
-            set_transient($failed_key, 1, in_array($code, array(401, 403), true) ? self::RETRY_SECONDS_DENIED : self::RETRY_SECONDS);
+            $this->retry_in = in_array($code, array(401, 403), true) ? self::RETRY_SECONDS_DENIED : self::RETRY_SECONDS;
+            set_transient($failed_key, $this->retry_in, $this->retry_in);
             $this->report_error($resource, 'HTTP ' . $code);
             return null;
         }
@@ -405,18 +438,10 @@ class Presta_Spot_Api
     /**
      * No "default currency" flag exists on this resource, so this just picks the first active one.
      *
-     * @return array{symbol: string, precision: int}
+     * @return array{symbol: string, precision: int}|null
      */
-    private function get_shop_currency(string $shop_url, string $api_key): array
+    private function get_shop_currency(string $shop_url, string $api_key): ?array
     {
-        $cache_key = 'prestaspot_currency_' . md5($shop_url);
-        $cached = get_transient($cache_key);
-        if ($cached !== false) {
-            return $cached;
-        }
-
-        $currency = array('symbol' => '', 'precision' => 2);
-
         $args = array(
             'display' => '[symbol,precision]',
             'filter[active]' => '1',
@@ -428,47 +453,32 @@ class Presta_Spot_Api
             $args['language'] = (string)$languages[0]['id'];
         }
 
-        $first = $this->request($shop_url, $api_key, 'currencies', $args)[0] ?? null;
-        if ($first) {
-            $currency = array(
-                'symbol' => self::localized_value($first['symbol'] ?? ''),
-                'precision' => absint($first['precision'] ?? 2),
-            );
+        $rows = $this->get_reference_data('prestaspot_currency_' . self::connection_id($shop_url, $api_key), $shop_url, $api_key, 'currencies', $args);
+        if (null === $rows) {
+            return null;
         }
 
-        set_transient($cache_key, $currency, DAY_IN_SECONDS);
-
-        return $currency;
+        return array(
+            'symbol' => self::localized_value($rows[0]['symbol'] ?? ''),
+            'precision' => absint($rows[0]['precision'] ?? 2),
+        );
     }
 
     /**
      * Shop-wide "is stock even tracked" flag (PS_STOCK_MANAGEMENT) - a demo/import
      * shop can have every product's quantity sitting at an unpopulated 0, so
-     * this is checked before treating quantity as meaningful. Defaults to
-     * false (don't show stock status) on any failure, since a false "out of
-     * stock" is worse than not showing the indicator at all.
+     * this is checked before treating quantity as meaningful. Null (unknown)
+     * shows no stock status either, since a false "out of stock" is worse
+     * than not showing the indicator at all.
      */
-    private function is_stock_managed(string $shop_url, string $api_key): bool
+    private function is_stock_managed(string $shop_url, string $api_key): ?bool
     {
-        $cache_key = 'prestaspot_stock_managed_' . md5($shop_url);
-        $cached = get_transient($cache_key);
-        if ($cached !== false) {
-            return '1' === $cached;
-        }
-
-        $managed = '0';
-
-        $first = $this->request($shop_url, $api_key, 'configurations', array(
+        $rows = $this->get_reference_data('prestaspot_stock_managed_' . self::connection_id($shop_url, $api_key), $shop_url, $api_key, 'configurations', array(
             'display' => '[name,value]',
             'filter[name]' => 'PS_STOCK_MANAGEMENT',
-        ))[0] ?? null;
-        if ($first && !empty($first['value'])) {
-            $managed = '1';
-        }
+        ));
 
-        set_transient($cache_key, $managed, DAY_IN_SECONDS);
-
-        return '1' === $managed;
+        return null === $rows ? null : !empty($rows[0]['value']);
     }
 
     /**
@@ -478,18 +488,18 @@ class Presta_Spot_Api
      */
     public function get_categories(): array
     {
+        return $this->find_categories() ?? array();
+    }
+
+    // Null while the category list can't be fetched.
+    private function find_categories(): ?array
+    {
         $settings = $this->settings->get_all();
         $shop_url = $settings[Presta_Spot_Settings::SHOP_URL];
         $api_key = $settings[Presta_Spot_Settings::API_KEY];
 
         if (empty($shop_url) || empty($api_key)) {
             return array();
-        }
-
-        $cache_key = 'prestaspot_categories_' . md5($shop_url);
-        $cached = get_transient($cache_key);
-        if ($cached !== false) {
-            return $cached;
         }
 
         $args = array(
@@ -502,27 +512,35 @@ class Presta_Spot_Api
             $args['language'] = (string)$languages[0]['id'];
         }
 
+        $rows = $this->get_reference_data('prestaspot_categories_' . self::connection_id($shop_url, $api_key), $shop_url, $api_key, 'categories', $args);
+        if (null === $rows) {
+            return null;
+        }
+
         $categories = array_map(
             fn($category) => array(
                 'id' => absint($category['id'] ?? 0),
                 'name' => self::localized_value($category['name'] ?? ''),
             ),
-            $this->request($shop_url, $api_key, 'categories', $args) ?? array()
+            $rows
         );
         usort($categories, fn($a, $b) => strnatcasecmp($a['name'], $b['name']));
-
-        // Shop categories change rarely, cached like languages/currency.
-        set_transient($cache_key, $categories, DAY_IN_SECONDS);
 
         return $categories;
     }
 
     /**
-     * Case-insensitive exact match; 0 (= no filter) if nothing matches.
+     * Case-insensitive exact match; 0 (= no filter) if nothing matches, null
+     * if the category list is unavailable.
      */
-    public function resolve_category_id_by_name(string $name): int
+    public function resolve_category_id_by_name(string $name): ?int
     {
-        foreach ($this->get_categories() as $category) {
+        $categories = $this->find_categories();
+        if (null === $categories) {
+            return null;
+        }
+
+        foreach ($categories as $category) {
             if (strtolower($name) === strtolower($category['name'])) {
                 return $category['id'];
             }

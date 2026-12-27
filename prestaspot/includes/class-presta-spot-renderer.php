@@ -32,7 +32,7 @@ class Presta_Spot_Renderer
 
         $product_count = !empty($args['product_count']) ? absint($args['product_count']) : $settings[Presta_Spot_Settings::PRODUCT_COUNT];
         $category_id = absint($args['category_id'] ?? 0);
-        // category_id wins if both are given.
+        // category_id wins if both are given. Null: the category list is unavailable.
         if (0 === $category_id && !empty($args['category_name'])) {
             $category_id = $this->api->resolve_category_id_by_name((string)$args['category_name']);
         }
@@ -77,7 +77,8 @@ class Presta_Spot_Renderer
             ? (sanitize_hex_color($args['sale_badge_color']) ?: $settings[Presta_Spot_Settings::SALE_BADGE_COLOR])
             : $settings[Presta_Spot_Settings::SALE_BADGE_COLOR];
 
-        $products = $this->api->get_products($product_count, $category_id, $on_sale, $sort, $language_id);
+        // Without the list a name filter can't be applied: show nothing rather than everything.
+        $products = null === $category_id ? array() : $this->api->get_products($product_count, $category_id, $on_sale, $sort, $language_id);
 
         ob_start();
         include PRESTASPOT_PLUGIN_DIR . 'templates/product-cards.php';
