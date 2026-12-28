@@ -157,6 +157,23 @@ test.describe('Settings page - starting the color picker', () => {
         await page.waitForLoadState('networkidle');
     });
 
+    test('a button inside the picker does not submit the settings', async ({ page }) => {
+        await loginAsAdmin(page);
+        await page.goto('/wp-admin/admin.php?page=prestaspot-settings');
+        const toggle = page.locator('.prestaspot-color-palette button[class*="custom-color"]').first();
+        // WordPress 6.4 renders this button without a type, which makes it a submit button.
+        await toggle.evaluate((button) => button.removeAttribute('type'));
+        let submitted = false;
+        page.on('request', (request) => {
+            submitted ||= 'POST' === request.method() && request.url().includes('options.php');
+        });
+
+        await toggle.click();
+
+        await expect(page.locator('.react-colorful')).toBeVisible();
+        expect(submitted).toBe(false);
+    });
+
     for (const missing of ['render', 'createRoot']) {
         test(`the picker mounts on both fields without ${missing}`, async ({ page }) => {
             await withoutElementFunctions(page, [missing]);

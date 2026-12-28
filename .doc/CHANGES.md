@@ -23,6 +23,7 @@ Category filters now include every product assigned to a category, and cards and
 - Paragraphs and list items in short descriptions are no longer glued together.
 - `category_name` matches names with umlauts and `&`.
 - The color fields stay usable if the color picker can't start.
+- WordPress 6.4: the custom color button opens its dialog instead of saving the settings.
 - Incomplete settings submissions no longer cause a fatal error.
 - Deleting the plugin removes all its settings, the API key included, and its cached data.
 - Added the translation template `languages/prestaspot.pot`.

@@ -8,6 +8,12 @@
         const wrapper = document.createElement( 'div' );
         wrapper.className = 'prestaspot-color-palette';
         input.insertAdjacentElement( 'afterend', wrapper );
+        // Not every WordPress gives its buttons type="button" (6.4 doesn't): don't submit the form.
+        wrapper.addEventListener( 'click', function ( event ) {
+            if ( event.target.closest( 'button' ) ) {
+                event.preventDefault();
+            }
+        } );
 
         function App() {
             const [ color, setColor ] = useState( input.value );
