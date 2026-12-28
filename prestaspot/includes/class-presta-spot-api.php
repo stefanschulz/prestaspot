@@ -520,10 +520,7 @@ class Presta_Spot_Api
             return null;
         }
 
-        $response = wp_remote_get($url, array(
-            'headers' => array('Authorization' => 'Basic ' . base64_encode($api_key . ':')),
-            'timeout' => 10,
-        ));
+        list($response, $final_url) = self::get_from_shop($url, $api_key);
 
         if (is_wp_error($response)) {
             $this->retry_in = self::RETRY_SECONDS;
@@ -536,7 +533,8 @@ class Presta_Spot_Api
         if (200 !== $code) {
             $this->retry_in = in_array($code, array(401, 403), true) ? self::RETRY_SECONDS_DENIED : self::RETRY_SECONDS;
             set_transient($failed_key, $this->retry_in, $this->retry_in);
-            $this->report_error($resource, $connection, 'HTTP ' . $code);
+            $redirected = $code >= 300 && $code < 400;
+            $this->report_error($resource, $connection, $redirected ? self::describe_wrong_answer($shop_url, $final_url) : 'HTTP ' . $code);
             return null;
         }
 
@@ -545,7 +543,7 @@ class Presta_Spot_Api
         if (array() !== $body && !is_array($body[$resource] ?? null)) {
             $this->retry_in = self::RETRY_SECONDS;
             set_transient($failed_key, $this->retry_in, $this->retry_in);
-            $this->report_error($resource, $connection, self::describe_wrong_answer($shop_url, $response));
+            $this->report_error($resource, $connection, self::describe_wrong_answer($shop_url, $final_url));
             return null;
         }
 
@@ -554,11 +552,53 @@ class Presta_Spot_Api
         return $body[$resource] ?? array();
     }
 
-    // Names a redirect target, which is usually the address the shop wants.
-    private static function describe_wrong_answer(string $shop_url, array $response): string
+    /**
+     * GET with the API key. Redirects are followed here, since WordPress would
+     * pass the key on to any host.
+     *
+     * @return array{0: array|WP_Error, 1: string} the last response and the address it points to
+     */
+    private static function get_from_shop(string $url, string $api_key): array
     {
-        $http = $response['http_response'] ?? null;
-        $target = $http instanceof WP_HTTP_Requests_Response ? self::origin((string)$http->get_response_object()->url) : '';
+        for ($hops = 0; ; $hops++) {
+            $response = wp_remote_get($url, array(
+                'headers' => array('Authorization' => 'Basic ' . base64_encode($api_key . ':')),
+                'timeout' => 10,
+                'redirection' => 0,
+            ));
+            $location = is_wp_error($response) ? '' : wp_remote_retrieve_header($response, 'location');
+            $code = is_wp_error($response) ? 0 : (int)wp_remote_retrieve_response_code($response);
+            if ($code < 300 || $code >= 400 || !is_string($location) || '' === $location) {
+                return array($response, $url);
+            }
+            $target = WP_Http::make_absolute_url($location, $url);
+            if ($hops >= 5 || !self::keeps_key($url, $target)) {
+                return array($response, $target);
+            }
+            $url = $target;
+        }
+    }
+
+    // Same host (with or without "www."), same port, and never from https down to http.
+    public static function keeps_key(string $from, string $to): bool
+    {
+        $a = parse_url($from);
+        $b = parse_url($to);
+        if (empty($a['host']) || empty($b['host']) || empty($a['scheme']) || empty($b['scheme'])) {
+            return false;
+        }
+        $host = fn(array $url) => preg_replace('/^www\./', '', strtolower($url['host']));
+        $schemes = array(strtolower($a['scheme']), strtolower($b['scheme']));
+
+        return $host($a) === $host($b)
+            && ($a['port'] ?? null) === ($b['port'] ?? null)
+            && ($schemes[0] === $schemes[1] || array('http', 'https') === $schemes);
+    }
+
+    // Names a redirect target, which is usually the address the shop wants.
+    private static function describe_wrong_answer(string $shop_url, string $final_url): string
+    {
+        $target = self::origin($final_url);
         if ('' !== $target && $target !== self::origin($shop_url)) {
             /* translators: %s: address the shop redirects to */
             return sprintf(__('the shop redirects to %s – please enter that address as the shop URL', 'prestaspot'), $target);

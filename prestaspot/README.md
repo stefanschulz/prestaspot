@@ -66,6 +66,8 @@ If a request to the PrestaShop Webservice fails (products, stock, languages, cur
 
 Meanwhile the last data that was fetched successfully keeps being shown, and the failed request is not repeated for a minute (five minutes if the shop rejects the key). Corrected shop URL or API key take effect on the next page view.
 
+The API key is only sent to the host of the shop URL (with or without `www.`). Redirects there are followed, also from `http` to `https`; a redirect anywhere else is reported, and you enter that address as the shop URL.
+
 Where there is nothing to show, visitors read "No products to display." Administrators additionally get a pointer to the settings if the setup is incomplete or a request is failing.
 
 ## License

@@ -2,14 +2,14 @@
 # This file is distributed under the Apache License 2.0.
 msgid ""
 msgstr ""
-"Project-Id-Version: PrestaSpot 0.18.0\n"
+"Project-Id-Version: PrestaSpot 0.18.1\n"
 "Report-Msgid-Bugs-To: https://www.the-loom.de/extensions/prestaspot/\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-27T20:24:17+00:00\n"
+"POT-Creation-Date: 2026-12-28T07:06:10+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: prestaspot\n"
@@ -32,17 +32,17 @@ msgid "Stefan Schulz"
 msgstr ""
 
 #. translators: %s: address the shop redirects to
-#: includes/class-presta-spot-api.php:565
+#: includes/class-presta-spot-api.php:604
 #, php-format
 msgid "the shop redirects to %s – please enter that address as the shop URL"
 msgstr ""
 
-#: includes/class-presta-spot-api.php:568
+#: includes/class-presta-spot-api.php:607
 msgid "the answer is not from the PrestaShop webservice – please check the shop URL"
 msgstr ""
 
 #. translators: 1: kind of data, e.g. "products", 2: what went wrong
-#: includes/class-presta-spot-api.php:604
+#: includes/class-presta-spot-api.php:643
 #, php-format
 msgid "PrestaSpot: unable to fetch %1$s – %2$s"
 msgstr ""
