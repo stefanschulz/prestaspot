@@ -32,7 +32,7 @@ class Presta_Spot_Renderer
 
         $product_count = !empty($args['product_count']) ? absint($args['product_count']) : $settings[Presta_Spot_Settings::PRODUCT_COUNT];
         $category_id = absint($args['category_id'] ?? 0);
-        // category_id wins if both are given.
+        // category_id wins if both are given. Null: the category list is unavailable.
         if (0 === $category_id && !empty($args['category_name'])) {
             $category_id = $this->api->resolve_category_id_by_name((string)$args['category_name']);
         }
@@ -45,6 +45,9 @@ class Presta_Spot_Renderer
         $sort = !empty($args['sort']) && in_array($args['sort'], Presta_Spot_Settings::SORTS, true)
             ? $args['sort']
             : $settings[Presta_Spot_Settings::SORT];
+        if (Presta_Spot_Settings::SORT_SHOP_DEFAULT === $sort) {
+            $sort = Presta_Spot_Settings::SORT_DEFAULT;
+        }
         $columns = !empty($args['columns']) ? absint($args['columns']) : $settings[Presta_Spot_Settings::COLUMNS];
         $show_image = array_key_exists('show_image', $args) ? (bool)$args['show_image'] : $settings[Presta_Spot_Settings::SHOW_IMAGE];
         $show_name = array_key_exists('show_name', $args) ? (bool)$args['show_name'] : $settings[Presta_Spot_Settings::SHOW_NAME];
@@ -71,17 +74,35 @@ class Presta_Spot_Renderer
             ? $args['link_style']
             : $settings[Presta_Spot_Settings::LINK_STYLE];
         $button_color = !empty($args['button_color'])
-            ? (sanitize_hex_color($args['button_color']) ?: $settings[Presta_Spot_Settings::BUTTON_COLOR])
+            ? (Presta_Spot_Settings::resolve_hex_color((string)$args['button_color']) ?: $settings[Presta_Spot_Settings::BUTTON_COLOR])
             : $settings[Presta_Spot_Settings::BUTTON_COLOR];
         $sale_badge_color = !empty($args['sale_badge_color'])
-            ? (sanitize_hex_color($args['sale_badge_color']) ?: $settings[Presta_Spot_Settings::SALE_BADGE_COLOR])
+            ? (Presta_Spot_Settings::resolve_hex_color((string)$args['sale_badge_color']) ?: $settings[Presta_Spot_Settings::SALE_BADGE_COLOR])
             : $settings[Presta_Spot_Settings::SALE_BADGE_COLOR];
 
-        $products = $this->api->get_products($product_count, $category_id, $on_sale, $sort, $language_id);
+        // Without the list a name filter can't be applied: show nothing rather than everything.
+        $products = null === $category_id ? array() : $this->api->get_products($product_count, $category_id, $on_sale, $sort, $language_id);
+        $show_settings_hint = empty($products) && $this->needs_settings_hint($settings);
 
         ob_start();
         include PRESTASPOT_PLUGIN_DIR . 'templates/product-cards.php';
         return ob_get_clean();
+    }
+
+    // Only for those who can act on it, and only if something actually is wrong.
+    private function needs_settings_hint(array $settings): bool
+    {
+        if (!current_user_can('manage_options')) {
+            return false;
+        }
+        $needed = '' === $settings[Presta_Spot_Settings::SHOP_URL]
+            || '' === $settings[Presta_Spot_Settings::API_KEY]
+            || array() !== $this->api->get_errors();
+        if ($needed && !defined('DONOTCACHEPAGE')) {
+            define('DONOTCACHEPAGE', true); // page caches must not serve the hint to visitors
+        }
+
+        return $needed;
     }
 
     /**
@@ -91,6 +112,9 @@ class Presta_Spot_Renderer
     public static function get_contrasting_text_color(string $hex_color): string
     {
         $hex = ltrim($hex_color, '#');
+        if (3 === strlen($hex)) {
+            $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+        }
         $r = hexdec(substr($hex, 0, 2));
         $g = hexdec(substr($hex, 2, 2));
         $b = hexdec(substr($hex, 4, 2));

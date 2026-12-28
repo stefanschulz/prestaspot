@@ -66,7 +66,7 @@ $prestaspot_reset_button = function (string $target_name, string $default_value)
                     <p class="description">
                         <?php printf(
                             /* translators: %s: PrestaShop admin menu path */
-                            esc_html__('Generated under %s in your PrestaShop back office. The key needs read (GET) access to the "products" and "images" resources.', 'prestaspot'),
+                            esc_html__('Generated under %s in your PrestaShop back office. The key needs read (GET) access to "products", "currencies", "categories", "configurations" and "stock_availables", plus "languages" if your shop has more than one language. Without "languages", PrestaSpot keeps reporting that it cannot read them.', 'prestaspot'),
                             '<code>Advanced Parameters &rarr; Webservice</code>'
                         ); ?>
                     </p>
@@ -88,7 +88,7 @@ $prestaspot_reset_button = function (string $target_name, string $default_value)
                         step="1"
                     />
                     <p class="description">
-                        <?php esc_html_e('Used whenever the block/shortcode does not specify its own product count.', 'prestaspot'); ?>
+                        <?php esc_html_e('Used when a shortcode does not specify its own product count. A newly inserted block starts with this value.', 'prestaspot'); ?>
                     </p>
                 </td>
             </tr>
@@ -349,7 +349,7 @@ $prestaspot_reset_button = function (string $target_name, string $default_value)
                         <?php echo $prestaspot_reset_button('prestaspot_show_stock_status', Presta_Spot_Settings::PRESTASPOT_SETTINGS_DEFAULTS[Presta_Spot_Settings::SHOW_STOCK_STATUS] ? '1' : '0'); ?>
                     </p>
                     <p class="description">
-                        <?php esc_html_e('Default visibility of product card elements. Can be overridden per block or shortcode. Stock status only shows for shops that actually track stock (PrestaShop\'s "Enable stock management" setting).', 'prestaspot'); ?>
+                        <?php esc_html_e('Default visibility of product card elements. Can be overridden per shortcode or block; a newly inserted block starts with these values. Stock status only shows for shops that actually track stock (PrestaShop\'s "Enable stock management" setting).', 'prestaspot'); ?>
                     </p>
                 </td>
             </tr>
@@ -490,5 +490,5 @@ $prestaspot_reset_button = function (string $target_name, string $default_value)
     <p>
         <?php esc_html_e('Add the "PrestaShop Product List" block anywhere in the block editor, or use the shortcode:', 'prestaspot'); ?>
     </p>
-    <p><code>[prestaspot product_count="8" columns="4" category_id="0" category_name="" on_sale="no" sort="" view_mode="grid" layout="image_name_description" show_image="yes" show_name="yes" show_description="yes" show_price="yes" show_stock_status="yes" price_position="after_name" link_text="Shop now" link_style="button" button_color="#2271b1" sale_badge_color="#e63946"]</code></p>
+    <p><code>[prestaspot product_count="8" columns="4" category_id="0" category_name="" language_id="0" language="" on_sale="no" sort="" view_mode="grid" layout="image_name_description" show_image="yes" show_name="yes" show_description="yes" show_price="yes" show_stock_status="yes" price_position="after_name" link_text="Shop now" link_style="button" button_color="#2271b1" sale_badge_color="#e63946"]</code></p>
 </div>

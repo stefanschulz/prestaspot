@@ -54,18 +54,11 @@ The demo shop comes with ~19 products across a few categories (`Men`, `Women`, `
 
 The SQL in the following sections is what `setup.sh` already applies; it's kept to explain the fixtures and to reset or toggle them by hand.
 
-### Testing sort, and the multilingual unscoped-request fallback
+### Testing sort
 
-`sort=name_asc`/`name_desc` exercises the exact code path that surfaced the "Unscoped-request fallback" bug fix in `Presta_Spot_Api::get_products()` (see ARCHITECTURE.md) - a quick regression check for that fix: with this dev shop's German language fixture in place (see below) and Polylang active and resolving a language, `[prestaspot sort="name_asc"]` should just work. To actually exercise the *fallback* path (no plugin-resolved language), temporarily deactivate Polylang and clear the transient cache:
+PrestaShop can only sort by name within one language, so every product request is scoped with `language=` (see "Choosing the shop language" in ARCHITECTURE.md). `[prestaspot sort="name_asc"]` must list the products sorted by name. Clear the transient cache between runs.
 
-```bash
-docker exec prestaspot-docker-wp-db-1 mysql -uwordpress -pwordpress wordpress -e "
-UPDATE wp_options SET option_value = 'a:1:{i:0;s:25:\"prestaspot/prestaspot.php\";}' WHERE option_name='active_plugins';
-DELETE FROM wp_options WHERE option_name LIKE '_transient_prestaspot_%';
-"
-```
-
-Products should still render correctly (names, prices, sorted) - if this instead shows "No products to display", the fallback is broken. Reactivate Polylang afterward the same way, with `polylang/polylang.php` added back to the serialized array, and clear the transient cache again.
+A German page or WordPress picks the German fixture language (see below), which translates product 1 only. PrestaShop answers `500` for a product without any translation row in the requested language, so lists with other products fail there. Real shops have those rows: adding a language in the back office copies them.
 
 ### Testing the on-sale filter
 
@@ -116,7 +109,7 @@ VALUES (1, 1, 2, 'Kolibri-bedrucktes T-Shirt', '<p>Testbeschreibung.</p>', '<p>D
 "
 ```
 
-Then install Polylang (`Plugins → Add New → search "Polylang"`), add a German language alongside English (Polylang's own "Add new language" admin form works fine, no file uploads required there), and create a page in each language with `[prestaspot product_count="1" show_description="yes"]` - the German page's language is set via the `post_lang_choice` `<select>` in the block editor's "Page" sidebar tab, under a "Languages" panel. Verify the two pages render different product name/description text, and that deactivating Polylang falls both back to the shop's default language without errors.
+Then install Polylang (`Plugins → Add New → search "Polylang"`), add a German language alongside English (Polylang's own "Add new language" admin form works fine, no file uploads required there), and create a page in each language with `[prestaspot product_count="1" show_description="yes"]` - the German page's language is set via the `post_lang_choice` `<select>` in the block editor's "Page" sidebar tab, under a "Languages" panel. Verify the two pages render different product name/description text, and that without Polylang both follow the WordPress language instead.
 
 **WPML** is a paid plugin with no free download, so it can't be installed the same way. To test that code path anyway, drop a tiny test-double plugin (never commit this - it's a throwaway dev artifact) into the container's plugin directory - `docker cp` mangles `/var/www/...`-style paths under Git Bash on Windows unless `MSYS_NO_PATHCONV=1` is exported first:
 
@@ -155,6 +148,7 @@ The WordPress PHPUnit library lives in the container's writable layer (not a vol
 
 ```bash
 composer test               # Unit - fast, no Docker needed
+composer lint               # security, SQL and translation checks (phpcs.xml.dist), no formatting rules
 bash .docker/test.sh         # Integration - needs the full dev stack up (wordpress + prestashop)
 npx playwright test          # E2E - needs the full dev stack up, reachable at http://prestaspot.localhost
 ```
@@ -180,7 +174,7 @@ Integration and E2E are **not hermetic** - both assume the `prestaspot-docker` s
 Using `show_image` as the reference (a boolean); swap the sentinel logic described in ARCHITECTURE.md if the new option is numeric/string instead.
 
 1. **`includes/class-presta-spot-settings.php`** - add a `public const` key, add it to `PRESTASPOT_SETTINGS_DEFAULTS`, fetch it in `get_all()`, sanitize it there too.
-2. **`includes/class-presta-spot-admin.php`** - `register_setting()` it in `register_settings()` with an appropriate `sanitize_callback`.
+2. **`includes/class-presta-spot-admin.php`** - `register_setting()` it in `register_settings()` with an appropriate `sanitize_callback`. The callback must take `mixed` (`options.php` passes `null` for a missing field) and return the default for anything malformed; `SettingsSanitizeTest` checks this for every setting.
 3. **`templates/settings-page.php`** - add the form field. If it's a checkbox, follow the `<input type="hidden" value="0">` + checkbox pattern already used for the other three toggles (see ARCHITECTURE.md's "Checkbox persistence gotcha"). Also add a `<?php echo $prestaspot_reset_button('prestaspot_<key>', '<default>'); ?>` next to its label (skip this only for `shop_url`/`api_key` - see ARCHITECTURE.md's "Per-Field Reset Buttons").
 4. **`includes/class-presta-spot-renderer.php`** - resolve the value in `render()` using the correct sentinel convention, add it to the docblock's `@param array{...}` shape, and pass it to the template (any variable in scope when `include`-ing is visible to the template - no explicit passing needed).
 5. **`templates/product-cards.php`** (or wherever the new option affects output) - use the resolved value.
@@ -189,6 +183,18 @@ Using `show_image` as the reference (a boolean); swap the sentinel logic describ
 8. **`blocks/product-list/index.js`** - add the corresponding control (`ToggleControl`, `RangeControl`, etc.) in the relevant `PanelBody`.
 9. **`includes/class-presta-spot-block.php`** - map the camelCase block attribute to the snake_case renderer arg in `render()`.
 10. Bump the version in `prestaspot.php`, `blocks/product-list/block.json`, and `blocks/product-list/index.asset.php` (all three, kept in sync).
+
+---
+
+## Translations
+
+`prestaspot/languages/prestaspot.pot` is the template for translations; regenerate it after changing a text and after a version bump (needs network access for the `block.json` texts):
+
+```bash
+MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd)/prestaspot:/plugin" wordpress:cli-php8.4 \
+    wp i18n make-pot /plugin /plugin/languages/prestaspot.pot --slug=prestaspot \
+    --headers='{"Report-Msgid-Bugs-To":"https://www.the-loom.de/extensions/prestaspot/"}'
+```
 
 ---
 

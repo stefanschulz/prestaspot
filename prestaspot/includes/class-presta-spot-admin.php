@@ -85,7 +85,7 @@ class Presta_Spot_Admin
 
         $resolved = array();
         foreach ($colors as $entry) {
-            $hex = $this->resolve_hex_color($entry['color'] ?? '');
+            $hex = Presta_Spot_Settings::resolve_hex_color($entry['color'] ?? '');
             if ($hex) {
                 $entry['color'] = $hex;
                 $resolved[] = $entry;
@@ -93,19 +93,6 @@ class Presta_Spot_Admin
         }
 
         return $resolved;
-    }
-
-    private function resolve_hex_color(string $color): string
-    {
-        if (sanitize_hex_color($color)) {
-            return $color;
-        }
-
-        if (preg_match('/^var\(\s*--[\w-]+\s*,\s*(#[0-9a-fA-F]{3,8})\s*\)$/', $color, $matches)) {
-            return sanitize_hex_color($matches[1]) ?: '';
-        }
-
-        return '';
     }
 
     public function register_admin_menu(): void
@@ -137,19 +124,19 @@ class Presta_Spot_Admin
 
         register_setting('prestaspot_settings_group', 'prestaspot_product_count', array(
             'type' => 'integer',
-            'sanitize_callback' => 'absint',
+            'sanitize_callback' => self::count_sanitizer(Presta_Spot_Settings::PRODUCT_COUNT),
             'default' => Presta_Spot_Settings::PRESTASPOT_SETTINGS_DEFAULTS[Presta_Spot_Settings::PRODUCT_COUNT],
         ));
 
         register_setting('prestaspot_settings_group', 'prestaspot_columns', array(
             'type' => 'integer',
-            'sanitize_callback' => 'absint',
+            'sanitize_callback' => self::count_sanitizer(Presta_Spot_Settings::COLUMNS),
             'default' => Presta_Spot_Settings::PRESTASPOT_SETTINGS_DEFAULTS[Presta_Spot_Settings::COLUMNS],
         ));
 
         register_setting('prestaspot_settings_group', 'prestaspot_cache_duration', array(
             'type' => 'integer',
-            'sanitize_callback' => 'absint',
+            'sanitize_callback' => self::count_sanitizer(Presta_Spot_Settings::CACHE_DURATION),
             'default' => Presta_Spot_Settings::PRESTASPOT_SETTINGS_DEFAULTS[Presta_Spot_Settings::CACHE_DURATION],
         ));
 
@@ -244,60 +231,82 @@ class Presta_Spot_Admin
         ));
     }
 
-    public function sanitize_shop_url(string $input): string
+    // options.php passes null for a field that the request doesn't contain.
+    private static function text_input(mixed $input): string
     {
+        return is_string($input) ? $input : '';
+    }
+
+    private static function count_sanitizer(string $key): Closure
+    {
+        return fn(mixed $input): int => is_scalar($input)
+            ? absint($input)
+            : Presta_Spot_Settings::PRESTASPOT_SETTINGS_DEFAULTS[$key];
+    }
+
+    public function sanitize_shop_url(mixed $input): string
+    {
+        $input = self::text_input($input);
         $url = untrailingslashit(esc_url_raw(trim($input)));
 
         return preg_replace('#/api$#i', '', $url);
     }
 
+    // All boolean settings default to true; an unchecked box sends "0".
     public function sanitize_boolean(mixed $input): bool
     {
-        return !empty($input);
+        return is_scalar($input) ? !empty($input) : true;
     }
 
-    public function sanitize_price_position(string $input): string
+    public function sanitize_price_position(mixed $input): string
     {
+        $input = self::text_input($input);
         return in_array($input, Presta_Spot_Settings::PRICE_POSITIONS, true)
             ? $input
             : Presta_Spot_Settings::PRESTASPOT_SETTINGS_DEFAULTS[Presta_Spot_Settings::PRICE_POSITION];
     }
 
-    public function sanitize_layout(string $input): string
+    public function sanitize_layout(mixed $input): string
     {
+        $input = self::text_input($input);
         return array_key_exists($input, Presta_Spot_Settings::LAYOUT_ELEMENT_ORDER)
             ? $input
             : Presta_Spot_Settings::PRESTASPOT_SETTINGS_DEFAULTS[Presta_Spot_Settings::LAYOUT];
     }
 
-    public function sanitize_view_mode(string $input): string
+    public function sanitize_view_mode(mixed $input): string
     {
+        $input = self::text_input($input);
         return in_array($input, Presta_Spot_Settings::VIEW_MODES, true)
             ? $input
             : Presta_Spot_Settings::PRESTASPOT_SETTINGS_DEFAULTS[Presta_Spot_Settings::VIEW_MODE];
     }
 
-    public function sanitize_link_style(string $input): string
+    public function sanitize_link_style(mixed $input): string
     {
+        $input = self::text_input($input);
         return in_array($input, Presta_Spot_Settings::LINK_STYLES, true)
             ? $input
             : Presta_Spot_Settings::PRESTASPOT_SETTINGS_DEFAULTS[Presta_Spot_Settings::LINK_STYLE];
     }
 
-    public function sanitize_sort(string $input): string
+    public function sanitize_sort(mixed $input): string
     {
+        $input = self::text_input($input);
         return in_array($input, Presta_Spot_Settings::SORTS, true)
             ? $input
             : Presta_Spot_Settings::PRESTASPOT_SETTINGS_DEFAULTS[Presta_Spot_Settings::SORT];
     }
 
-    public function sanitize_button_color(string $input): string
+    public function sanitize_button_color(mixed $input): string
     {
+        $input = self::text_input($input);
         return sanitize_hex_color($input) ?: Presta_Spot_Settings::PRESTASPOT_SETTINGS_DEFAULTS[Presta_Spot_Settings::BUTTON_COLOR];
     }
 
-    public function sanitize_sale_badge_color(string $input): string
+    public function sanitize_sale_badge_color(mixed $input): string
     {
+        $input = self::text_input($input);
         return sanitize_hex_color($input) ?: Presta_Spot_Settings::PRESTASPOT_SETTINGS_DEFAULTS[Presta_Spot_Settings::SALE_BADGE_COLOR];
     }
 
@@ -307,10 +316,13 @@ class Presta_Spot_Admin
         if (!current_user_can('manage_options')) {
             return;
         }
-        $notice = get_transient('prestaspot_api_error');
-        if ($notice) {
-            echo '<div class="notice notice-error is-dismissible"><p>' . esc_html($notice) . '</p></div>';
-            delete_transient('prestaspot_api_error');
+        $errors = (new Presta_Spot_Api($this->settings))->get_errors();
+        if ($errors) {
+            echo '<div class="notice notice-error is-dismissible">';
+            foreach ($errors as $error) {
+                echo '<p>' . esc_html($error) . '</p>';
+            }
+            echo '</div>';
         }
     }
 

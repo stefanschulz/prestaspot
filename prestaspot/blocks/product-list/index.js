@@ -36,7 +36,8 @@
     ];
 
     const SORT_OPTIONS = [
-        { value: '', label: __( 'Default', 'prestaspot' ) },
+        { value: '', label: __( 'Global default', 'prestaspot' ) },
+        { value: 'shop_default', label: __( 'PrestaShop order', 'prestaspot' ) },
         { value: 'name_asc', label: __( 'Name (A–Z)', 'prestaspot' ) },
         { value: 'name_desc', label: __( 'Name (Z–A)', 'prestaspot' ) },
         { value: 'price_asc', label: __( 'Price (Low to High)', 'prestaspot' ) },
@@ -71,6 +72,16 @@
                 );
             } )
         );
+    }
+
+    // Mirrors Presta_Spot_Settings::resolve_hex_color(); the server falls back to the default otherwise.
+    function renderColorHint( color ) {
+        const match = /^var\(\s*--[\w-]+\s*,\s*(#[0-9a-fA-F]+)\s*\)$/.exec( color || '' );
+        if ( ! color || /^#([0-9a-fA-F]{3}){1,2}$/.test( match ? match[1] : color ) ) {
+            return null;
+        }
+        return el( 'p', { className: 'components-base-control__help prestaspot-color-hint' },
+            __( 'This color has no fixed hex value, so the global default color is used.', 'prestaspot' ) );
     }
 
     function renderViewModePicker( viewMode, radioGroupName, onChange ) {
@@ -149,6 +160,7 @@
         if ( categoryId > 0 && knownIds.indexOf( categoryId ) === -1 ) {
             options.push( {
                 value: String( categoryId ),
+                /* translators: %s: category id */
                 label: sprintf( __( 'Category #%s (not in list)', 'prestaspot' ), categoryId ),
             } );
         }
@@ -176,6 +188,7 @@
         if ( languageId > 0 && knownIds.indexOf( languageId ) === -1 ) {
             options.push( {
                 value: String( languageId ),
+                /* translators: %s: language id */
                 label: sprintf( __( 'Language #%s (not in list)', 'prestaspot' ), languageId ),
             } );
         }
@@ -212,6 +225,11 @@
                         setLanguages( [] );
                     } );
             }, [] );
+
+            // The editor wrapper already has these; the preview must not repeat them.
+            const previewAttributes = Object.assign( {}, attributes );
+            delete previewAttributes.align;
+            delete previewAttributes.className;
 
             return el(
                 'div',
@@ -370,7 +388,7 @@
                                 label: __( 'Background Color', 'prestaspot' ),
                             },
                         ],
-                    } ),
+                    }, renderColorHint( attributes.buttonColor ) ),
                     el( PanelColorSettings, {
                         title: __( 'Sale Badge Color', 'prestaspot' ),
                         initialOpen: false,
@@ -383,11 +401,11 @@
                                 label: __( 'Background Color', 'prestaspot' ),
                             },
                         ],
-                    } )
+                    }, renderColorHint( attributes.saleBadgeColor ) )
                 ),
                 el( ServerSideRender, {
                     block: 'prestaspot/product-list',
-                    attributes: attributes,
+                    attributes: previewAttributes,
                 } )
             );
         },
@@ -395,6 +413,15 @@
             return null;
         },
     } );
+
+    // Used by the inserter only, so blocks that are already saved are left as they are.
+    if ( window.prestaspotBlockDefaults ) {
+        blocks.registerBlockVariation( 'prestaspot/product-list', {
+            name: 'global-defaults',
+            isDefault: true,
+            attributes: window.prestaspotBlockDefaults,
+        } );
+    }
 } )(
     window.wp.blocks,
     window.wp.element,

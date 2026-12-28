@@ -50,3 +50,4 @@ ob_end_clean();
 // doesn't match that pattern on purpose - it isn't itself a test) needs
 // loading explicitly, before PHPUnit processes tests/Integration.
 require_once __DIR__ . '/Integration/IntegrationTestCase.php';
+require_once __DIR__ . '/Integration/FakeShopTestCase.php';

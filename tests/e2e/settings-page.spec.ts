@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { loginAsAdmin } from './helpers/login';
 
@@ -117,4 +119,72 @@ test('Settings page - sort order persists after save and reload', async ({ page 
     await page.locator('input[type="submit"]').click();
     await page.waitForLoadState('networkidle');
     await expect(page.locator('#prestaspot_sort')).toHaveValue('');
+});
+
+/** Simulates a WordPress where parts of wp.element are missing when the picker starts. */
+async function withoutElementFunctions(page: Page, names: string[]) {
+    // Read from disk: Node can't resolve the *.localhost host the browser uses.
+    const script = readFileSync(resolve('prestaspot/assets/js/settings-color-picker.js'), 'utf8');
+    await page.route(/settings-color-picker\.js/, async (route) => {
+        const removed = names.map((name) => `${name}: undefined`).join(', ');
+        const patch = `window.wp.element = Object.assign({}, window.wp.element, { ${removed} });\n`;
+        await route.fulfill({ contentType: 'application/javascript', body: patch + script });
+    });
+}
+
+test.describe('Settings page - starting the color picker', () => {
+    const fields = ['#prestaspot_button_color', '#prestaspot_sale_badge_color'];
+
+    test('both color fields stay usable if the picker cannot render', async ({ page }) => {
+        await withoutElementFunctions(page, ['render', 'createRoot']);
+        await loginAsAdmin(page);
+        await page.goto('/wp-admin/admin.php?page=prestaspot-settings');
+
+        const before: string[] = [];
+        for (const field of fields) {
+            await expect(page.locator(field)).toBeVisible();
+            before.push(await page.locator(field).inputValue());
+            await page.locator(field).fill('#123456');
+        }
+        await page.locator('input[type="submit"]').click();
+        await page.waitForLoadState('networkidle');
+
+        for (const [index, field] of fields.entries()) {
+            await expect(page.locator(field)).toHaveValue('#123456');
+            await page.locator(field).fill(before[index]);
+        }
+        await page.locator('input[type="submit"]').click();
+        await page.waitForLoadState('networkidle');
+    });
+
+    test('a button inside the picker does not submit the settings', async ({ page }) => {
+        await loginAsAdmin(page);
+        await page.goto('/wp-admin/admin.php?page=prestaspot-settings');
+        const toggle = page.locator('.prestaspot-color-palette button[class*="custom-color"]').first();
+        // WordPress 6.4 renders this button without a type, which makes it a submit button.
+        await toggle.evaluate((button) => button.removeAttribute('type'));
+        let submitted = false;
+        page.on('request', (request) => {
+            submitted ||= 'POST' === request.method() && request.url().includes('options.php');
+        });
+
+        await toggle.click();
+
+        await expect(page.locator('.react-colorful')).toBeVisible();
+        expect(submitted).toBe(false);
+    });
+
+    for (const missing of ['render', 'createRoot']) {
+        test(`the picker mounts on both fields without ${missing}`, async ({ page }) => {
+            await withoutElementFunctions(page, [missing]);
+            await loginAsAdmin(page);
+            await page.goto('/wp-admin/admin.php?page=prestaspot-settings');
+
+            await expect(page.locator('.prestaspot-color-palette button').first()).toBeVisible();
+            for (const field of fields) {
+                await expect(page.locator(field)).toHaveClass(/prestaspot-color-input--enhanced/);
+            }
+            await expect(page.locator('.prestaspot-color-palette')).toHaveCount(2);
+        });
+    }
 });

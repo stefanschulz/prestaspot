@@ -75,6 +75,8 @@ class Presta_Spot_Settings
     public const SORT_PRICE_DESC = 'price_desc';
     public const SORT_DATE_ASC = 'date_asc';
     public const SORT_DATE_DESC = 'date_desc';
+    // PrestaShop's own order, even where a global sort is set ('' follows that one).
+    public const SORT_SHOP_DEFAULT = 'shop_default';
 
     const SORTS = array(
         self::SORT_DEFAULT,
@@ -84,6 +86,7 @@ class Presta_Spot_Settings
         self::SORT_PRICE_DESC,
         self::SORT_DATE_ASC,
         self::SORT_DATE_DESC,
+        self::SORT_SHOP_DEFAULT,
     );
 
     public const IMAGE_TYPE = 'image_type';
@@ -201,7 +204,17 @@ class Presta_Spot_Settings
             : self::PRESTASPOT_SETTINGS_DEFAULTS[self::IMAGE_TYPE];
     }
 
-    public static function sanitize_image_type_choice(string $input): string
+    // Themes such as Blocksy hand out palette colors as var(--name, #hex); '' if there is no fixed hex value.
+    public static function resolve_hex_color(string $color): string
+    {
+        if (preg_match('/^var\(\s*--[\w-]+\s*,\s*(#[0-9a-fA-F]+)\s*\)$/', $color, $matches)) {
+            $color = $matches[1];
+        }
+
+        return preg_match('/^#([0-9a-fA-F]{3}){1,2}$/', $color) ? $color : '';
+    }
+
+    public static function sanitize_image_type_choice(mixed $input): string
     {
         return in_array($input, self::IMAGE_TYPES, true) || self::IMAGE_TYPE_CHOICE_CUSTOM === $input
             ? $input
@@ -210,9 +223,9 @@ class Presta_Spot_Settings
 
     // The name ends up in a URL path, so only PrestaShop's own image-type
     // characters pass; anything else becomes '' (no custom type).
-    public static function sanitize_image_type_name(string $input): string
+    public static function sanitize_image_type_name(mixed $input): string
     {
-        $name = trim($input);
+        $name = is_string($input) ? trim($input) : '';
         return 1 === preg_match('/^[A-Za-z0-9_-]+$/', $name) ? $name : '';
     }
 

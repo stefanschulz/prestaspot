@@ -7,7 +7,7 @@
 
 @media (max-width: 782px) {
     .prestaspot-grid {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(var(--prestaspot-columns-medium, 2), 1fr);
     }
 }
 
