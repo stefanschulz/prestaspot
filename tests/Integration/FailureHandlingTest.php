@@ -18,6 +18,30 @@ final class FailureHandlingTest extends FakeShopTestCase
         $this->assertLessThanOrEqual(1, count($this->requests));
     }
 
+    public function test_the_key_is_not_sent_along_to_another_host(): void
+    {
+        $this->failures['*'] = self::redirect('http://elsewhere.test/api/products');
+
+        $this->assertSame([], $this->api()->get_products(3));
+
+        $this->assertSame([], preg_grep('#elsewhere\.test#', $this->urls));
+        $this->assertStringContainsString('redirects to http://elsewhere.test', implode(' ', $this->api()->get_errors()));
+    }
+
+    public function test_a_redirect_within_the_shop_is_followed(): void
+    {
+        $this->failures['languages'] = self::redirect('https://www.shop.test/api/languages');
+
+        $this->api()->get_products(3);
+
+        $this->assertNotSame([], preg_grep('#^https://www\.shop\.test/#', $this->urls));
+    }
+
+    private static function redirect(string $location): array
+    {
+        return ['headers' => ['location' => $location], 'response' => ['code' => 301, 'message' => 'Moved'], 'body' => '', 'cookies' => []];
+    }
+
     public function test_an_unreachable_shop_keeps_cached_products_visible_and_is_left_alone(): void
     {
         update_option('prestaspot_cache_duration', 2 * DAY_IN_SECONDS);
@@ -95,18 +119,6 @@ final class FailureHandlingTest extends FakeShopTestCase
         update_option('prestaspot_api_key', self::KEY);
 
         $this->assertCount(2, $this->api()->get_products(3));
-    }
-
-    public function test_a_redirect_to_a_web_page_is_reported_with_its_target(): void
-    {
-        $final = new \WpOrg\Requests\Response();
-        $final->url = 'http://www.shop.test/?url=products';
-        $answer = self::response(200, '<!DOCTYPE html><title>Home</title>');
-        $answer['http_response'] = new WP_HTTP_Requests_Response($final);
-        $this->failures['*'] = $answer;
-
-        $this->assertSame([], $this->api()->get_products(3));
-        $this->assertStringContainsString('redirects to http://www.shop.test', $this->notice());
     }
 
     public function test_a_web_page_instead_of_the_webservice_is_reported_and_logged(): void

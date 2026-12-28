@@ -1,5 +1,12 @@
 # PrestaSpot - Changelog
 
+## 0.18.1 (2026-12-28) - Security: API key stays with the shop
+
+The webservice key is no longer passed on when your shop address redirects to a different domain. If it does, the dashboard tells you the new address; enter it as the shop URL to get current products again.
+
+- **Security fix:** redirects were followed with the API key attached, so another host could receive it. Only redirects within the shop's host (with or without `www.`) and from `http` to `https` are followed now.
+- A redirect anywhere else is reported as an error naming the target.
+
 ## 0.18.0 (2026-12-27) - Reliability, language and block fixes
 
 Category filters now include every product assigned to a category, and cards and links follow your page's language, so existing pages may look different. Short shop outages no longer empty your pages or slow down every visit.

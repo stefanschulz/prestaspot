@@ -2,7 +2,7 @@
 
 Technical reference for the PrestaSpot plugin's structure and class contracts, for developers and LLMs working on the codebase.
 
-**Version**: 0.18.0
+**Version**: 0.18.1
 
 ---
 
@@ -166,7 +166,7 @@ Since `name` and `description` both always appear in every `LAYOUT_ELEMENT_ORDER
 
 ### Failures, retries and the last good data (`request()`)
 
-All webservice calls go through `request()`, which returns the resource's rows or `null`. A `200` answer that isn't the webservice's JSON counts as a failure; if it came from another origin after a redirect, the message names that address.
+All webservice calls go through `request()`, which returns the resource's rows or `null`. Redirects are followed by the plugin itself (`get_from_shop()`), not by WordPress, which would pass the key to any host: only the same host (with or without `www.`) and port, never from `https` to `http` (`keeps_key()`), at most five hops. A `200` answer that isn't the webservice's JSON counts as a failure; if it came from another origin after a redirect, the message names that address.
 
 - **Retry**: a failed request is not repeated for a minute, or five after `401`/`403`. An unreachable shop (`WP_Error`) blocks every request of the connection (`prestaspot_down_…`), an HTTP error only the same URL (`prestaspot_failed_…`).
 - **Reference data** (languages, currency, configuration, categories) is fresh for a day, with a `_last` copy for a week that is served while the request fails (`get_reference_data()`). `null` means unknown, `[]` is a valid answer and is cached.
